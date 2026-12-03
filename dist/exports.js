@@ -14,8 +14,9 @@ function profitTable(name,r) {
   return {name,columns:[column('Produto'),column('Unidades'),...monetaryColumns(['Receita','Custo médio/un.','Custo total','Lucro bruto']),column('Margem',{percent:true})],
     rows:r.products.map(item=>[item.name,item.qty,item.revenue,item.missing?null:item.cost/item.qty,item.missing?null:item.cost,item.missing?null:item.revenue-item.cost,item.missing?null:(item.revenue-item.cost)/item.revenue])};
 }
-function financeReport() {
-  const events = [state,...state.closes];
+function financeReport(day) {
+  const daily=day!==undefined;
+  const events=daily ? state.closes.filter(close=>closedDay(close)===day) : [...(state.cashOpen?[state]:[]),...state.closes];
   const allOrders=events.flatMap(event=>event.orders);
   const allExpenses=events.flatMap(event=>event.expenses);
   const movements=[];
@@ -25,14 +26,16 @@ function financeReport() {
         subtotal(order.items),0,order.items.map(item=>item.qty+' × '+item.name).join(', ')]);
     }
     for (const expense of event.expenses) {
-      movements.push([event.event,dateLabel(expense.recordedAt),'Saída','','',0,expense.amount,expense.description]);
+      movements.push([event.event,dateLabel(expense.recordedAt),'Saída','',paymentLabel(expense.method)||'',0,expense.amount,expense.description]);
     }
   }
   const profitability=events.map(event=>profitTable(event.event,report(event.orders,event.expenses)));
-  return {title:'Financeiro',slug:'financeiro',wide:true,tables:[
-    {name:'Resumo do caixa',columns:cashSummaryColumns,rows:[cashSummaryRow('Todos os eventos',report(allOrders,allExpenses)),...events.map(event=>cashSummaryRow(event.event,report(event.orders,event.expenses)))]},
+  return {title:daily?'Fluxo do dia · '+dayLabel(day):'Financeiro',slug:daily?'fluxo-'+(day||'sem-data'):'financeiro',wide:true,tables:[
+    {name:'Resumo do caixa',columns:cashSummaryColumns,rows:[cashSummaryRow(daily?'Total do dia':'Todos os eventos',report(allOrders,allExpenses)),...events.map(event=>cashSummaryRow(event.event,report(event.orders,event.expenses)))]},
+    {name:'Conferência de dinheiro',columns:[column('Evento'),...monetaryColumns(['Fundo de troco','Dinheiro esperado','Dinheiro contado','Diferença'])],
+      rows:events.filter(event=>event.openingFloat!=null).map(event=>[event.event,event.openingFloat,expectedCash(event),event.countedCash,event.countedCash==null?null:event.countedCash-expectedCash(event)])},
     {name:'Fluxo de caixa',columns:[column('Evento'),column('Data e hora'),column('Tipo'),column('Pedido'),column('Pagamento'),...monetaryColumns(['Entradas','Saídas']),column('Descrição')],rows:movements},
-    {name:'Rentabilidade por produto',columns:[column('Evento'),...profitability[0].columns],rows:profitability.flatMap(table=>table.rows.map(row=>[table.name,...row]))}
+    {name:'Rentabilidade por produto',columns:[column('Evento'),...profitTable('',{products:[]}).columns],rows:profitability.flatMap(table=>table.rows.map(row=>[table.name,...row]))}
   ], note:'Resultado após despesas = faturamento − custo dos itens vendidos − despesas adicionais. Campos de custo e lucro em branco indicam custo histórico indisponível.'};
 }
 function pageReport() {
@@ -44,7 +47,16 @@ function pageReport() {
     if (items.length) tables.push({name:order?`Pedido ${number(order)} · ${order.status}`:'Seu pedido',columns:[column('Produto'),column('Unidades'),...monetaryColumns(['Subtotal'])],rows:[...items.map(item=>[item.name,item.qty,item.price*item.qty]),['Total','',subtotal(items)]]});
     return {title:'Cardápio',slug:'cardapio',tables};
   }
-  if (tab==='Financeiro') return financeReport();
+  if (tab==='Financeiro' || tab==='Caixa') return financeReport();
+  if (tab==='Clientes') return {title:'Clientes',slug:'clientes',tables:[{name:'Cadastro de clientes',
+    columns:[column('Nome'),column('Telefone'),column('Pedidos')],
+    rows:state.customers.map(customer=>[customer.name,'+'+customer.phone,customer.orderCount])}]};
+  if (tab==='Compras') return {title:'Compras',slug:'compras',tables:[{name:'Lista de reposição',
+    columns:[column('Produto'),column('Unidades'),column('Situação')],
+    rows:state.purchases.map(item=>[item.name,item.qty,item.received?'Recebida':item.canceled?'Cancelada':'A comprar'])}]};
+  if (tab==='Pendências') return {title:'Pendências',slug:'pendencias',tables:[{name:'Lista de pendências',
+    columns:[column('Pendência'),column('Detalhes'),column('Situação')],
+    rows:state.tasks.map(item=>[item.title,item.details,item.done?'Resolvida':'Em aberto'])}]};
   if (tab==='Pedidos') return {title:'Pedidos',slug:'pedidos',wide:true,tables:[{name:state.event,columns:[column('Pedido'),column('Status'),column('Itens'),column('Pagamento'),...monetaryColumns(['Total'])],rows:state.orders.map(order=>[number(order),order.status,order.items.map(item=>item.qty+' × '+item.name).join(', '),paymentLabel(order.method)||'',subtotal(order.items)])}]};
   if (tab==='Produtos') return {title:'Produtos e estoque',slug:'estoque',wide:true,tables:[{name:'Posição do estoque',columns:[column('Produto'),column('Categoria'),...monetaryColumns(['Preço de venda','Custo unitário']),column('Estoque físico'),column('Reservado'),column('Disponível'),column('Situação')],rows:state.products.map(product=>[product.name,product.category,product.price,product.cost,product.stock,reserved(product.id),available(product),product.active?'À venda':'Venda pausada'])}]};
   const events=[state,...state.closes];
@@ -160,7 +172,7 @@ async function downloadReport(button) {
   status.textContent='Gerando arquivo…';
   try {
     state=read();
-    const model=pageReport();
+    const model='cashDay' in button.dataset ? financeReport(button.dataset.cashDay) : pageReport();
     if (button.dataset.export==='xlsx') {
       await loadExportLibrary('exceljs');
       await saveWorkbook(model);

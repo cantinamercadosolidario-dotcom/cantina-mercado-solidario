@@ -6,15 +6,17 @@ const initial = {
     {id:3,name:'Bolo de chocolate',category:'Doces',price:700,cost:320,stock:8,active:true},
     {id:4,name:'Suco de laranja',category:'Bebidas',price:550,cost:210,stock:5,active:true}
   ],
-  orders:[], expenses:[], closes:[], event:'Culto de domingo', next:1
+  orders:[], expenses:[], closes:[], event:'', cashOpen:false, openingFloat:0, customers:[], next:1
 };
 const app = document.querySelector('#app');
 let state = read();
 let cart = {};
 let latest;
+let customerDraft={name:'',phone:''};
 const routes = new Map([
   ['#cardapio',null],['#dashboard','Dashboard'],['#pedidos','Pedidos'],
-  ['#estoque','Produtos'],['#financeiro','Financeiro']
+  ['#estoque','Produtos'],['#financeiro','Financeiro'],['#caixa','Caixa'],['#clientes','Clientes'],
+  ['#compras','Compras'],['#pendencias','Pendências']
 ]);
 function currentRoute() {
   if (location.hash==='#painel') return '#pedidos';
@@ -33,6 +35,12 @@ const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;',
 const subtotal = items => items.reduce((total,item) => total + item.price * item.qty,0);
 function read() {
   const saved = JSON.parse(localStorage.getItem(key) || 'null') || structuredClone(initial);
+  saved.cashOpen ??= Boolean(saved.event);
+  saved.openingFloat ??= 0;
+  saved.customers ??= [];
+  saved.purchases ??= [];
+  saved.tasks ??= [];
+  saved.workNext ??= 1;
   saved.products = saved.products.map(product => {
     const example = initial.products.find(item => item.id===product.id);
     return {cost:example?.cost ?? null,stock:example?.stock ?? 0,...product};
@@ -55,21 +63,27 @@ function selected() {
 }
 function menu() {
   const items = selected();
-  const order = state.orders.find(item => item.id===latest);
-  return `<section class="hero"><p class="eyebrow">Cantina aberta · Demonstração</p><h1>O que vamos pedir?</h1><p>Escolha no cardápio e pague no balcão com a senha do pedido.</p></section>
+  const order = [state,...state.closes].flatMap(event=>event.orders).find(item=>item.id===latest);
+  return `<section class="hero"><p class="eyebrow">${state.cashOpen?'Cantina aberta':'Cantina fechada'} · Demonstração</p><h1>O que vamos pedir?</h1><p>Escolha no cardápio e pague no balcão com a senha do pedido.</p></section>
   <div class="grid"><section><h2>Cardápio</h2><div class="cards">${state.products.map(product => `<article class="card">
     <div class="symbol" aria-hidden="true">${({Salgados:'🥐',Doces:'🍰',Bebidas:'🥤'})[product.category] || '🍴'}</div>
     <small class="muted">${escape(product.category)}</small><h3>${escape(product.name)}</h3>
-    <div class="row spread"><span class="money">${money(product.price)}</span><button data-add="${product.id}" ${product.active && available(product)>(cart[product.id]||0)?'':'disabled'} aria-label="${product.active && available(product)?'Adicionar ':'Esgotado: '}${escape(product.name)}">${product.active && available(product)?'Adicionar':'Esgotado'}</button></div>
+    <div class="row spread"><span class="money">${money(product.price)}</span><button data-add="${product.id}" ${state.cashOpen && product.active && available(product)>(cart[product.id]||0)?'':'disabled'} aria-label="${product.active && available(product)?'Adicionar ':'Esgotado: '}${escape(product.name)}">${product.active && available(product)?'Adicionar':'Esgotado'}</button></div>
   </article>`).join('')}</div></section><aside class="card"><h2>Seu pedido</h2>
   ${order ? `<div class="notice" role="status"><strong>${number(order)}</strong> · ${order.status}<br>${order.status==='Aguardando pagamento'?'Informe a senha no balcão.':''}</div>` : ''}
   ${items.map(item => `<p class="row spread"><span>${item.qty} × ${escape(item.name)}</span><button class="alt" data-remove="${item.id}" aria-label="Remover uma unidade de ${escape(item.name)}">−</button></p>`).join('') || '<p class="muted">Adicione itens do cardápio.</p>'}
-  <p class="row spread"><strong>Total</strong><strong>${money(subtotal(items))}</strong></p><button data-send ${items.length?'':'disabled'}>Enviar pedido</button></aside></div>`;
+  <p class="row spread"><strong>Total</strong><strong>${money(subtotal(items))}</strong></p>
+  ${state.cashOpen && items.length ? `<form id="customer-order" class="order-form">
+    <label>Seu nome<input name="customerName" autocomplete="name" required maxlength="80" value="${escape(customerDraft.name)}"></label>
+    <label>Telefone com DDD<input name="phone" type="tel" autocomplete="tel" required maxlength="24" value="${escape(customerDraft.phone)}"></label>
+    <small class="muted">A cantina guarda seu nome e telefone na lista de clientes para poder falar com você. Na demonstração, use dados fictícios.</small>
+    <button>Enviar pedido</button></form>` : !state.cashOpen ? '<p class="notice">A cantina recebe pedidos quando o caixa está aberto.</p>' : ''}</aside></div>`;
 }
 function queue() {
   return state.orders.slice().reverse().map(order => `<article class="card">
     <div class="row spread"><h3>${number(order)} · ${order.status}</h3><strong>${money(subtotal(order.items))}</strong></div>
     <p>${order.items.map(item => `${item.qty} × ${escape(item.name)}`).join(' · ')}</p>
+    ${order.customerName ? `<p>Cliente: ${escape(order.customerName)}</p>` : ''}
     ${order.method ? `<p class="muted">Pago com ${paymentLabel(order.method)}</p>` : ''}
     ${order.status==='Aguardando pagamento' ? `<form data-pay="${order.id}"><select name="method" aria-label="Forma de pagamento">${methods.map(method => `<option>${method}</option>`).join('')}</select><button>Confirmar pagamento</button><button class="alt" type="button" data-cancel="${order.id}">Cancelar pedido</button></form>` : ''}
     ${['Em preparo','Pronto'].includes(order.status) ? `<button data-next="${order.id}">${order.status==='Pronto'?'Marcar como entregue':'Marcar como pronto'}</button>` : ''}
@@ -142,17 +156,91 @@ function dashboard() {
   <article class="card"><h2>Estoque baixo</h2>${low.length?low.map(product=>`<p>${escape(product.name)} · ${available(product)} disponíveis</p>`).join(''):'<p>Nenhum produto à venda com 5 unidades ou menos.</p>'}</article>
   <article class="card"><h2>Produtos mais vendidos</h2>${productReport(all.flatMap(event=>event.orders),[])}</article>`;
 }
-function cash() {
-  const pending = state.orders.filter(order => order.status==='Aguardando pagamento').length;
-  return `<article class="card"><div class="row spread"><h2>${escape(state.event)}</h2></div>${totals(state.orders,state.expenses)}<p>${pending} pedido(s) aguardando pagamento</p></article>
-    <article class="card"><h2>Entradas do evento</h2>${state.orders.filter(order=>order.method).map(order=>`<p class="row spread"><span>Pedido ${number(order)} · ${paymentLabel(order.method)}</span><strong>${money(subtotal(order.items))}</strong></p>`).join('') || '<p>Nenhum pagamento confirmado.</p>'}</article>
-    <article class="card"><h2>Rentabilidade por produto</h2>${productReport(state.orders,state.expenses)}</article><h2>Despesas adicionais</h2><p class="muted">Registre despesas que ainda não estão no custo unitário dos produtos.</p><form class="card" id="expense"><input name="description" placeholder="Descrição da despesa" aria-label="Descrição da despesa" maxlength="100" required><input name="amount" placeholder="Valor em R$" aria-label="Valor da despesa em reais" type="number" min=".01" max="9999" step=".01" required><button>Registrar despesa</button></form>
-    ${state.expenses.map(expense=>`<p class="card">${escape(expense.description)} · ${money(expense.amount)}</p>`).join('')}
-    <form class="card" id="close"><input name="event" placeholder="Nome do próximo evento" aria-label="Nome do próximo evento" maxlength="80" required><button ${state.orders.some(order=>!['Entregue','Cancelado'].includes(order.status))?'disabled':''}>Fechar caixa e abrir próximo</button><small>Entregue ou cancele os pedidos em aberto antes de fechar.</small></form>
-    ${state.closes.map(close=>`<article class="card"><h3>${escape(close.event)} · Caixa fechado</h3>${totals(close.orders,close.expenses)}${productReport(close.orders,close.expenses)}</article>`).join('')}`;
+const cashDay = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});
+const dayLabel = day => day ? day.split('-').reverse().join('/') : 'Sem data registrada';
+const closedDay = close => close.closedAt ? cashDay.format(new Date(close.closedAt)) : '';
+const expectedCash = event => (event.openingFloat ?? 0) + report(event.orders,event.expenses).methodsTotal.Dinheiro
+  - event.expenses.filter(expense=>expense.method==='Dinheiro').reduce((sum,expense)=>sum+expense.amount,0);
+function cashReconciliation(event) {
+  if (event.openingFloat == null) return '';
+  const counted=event.countedCash;
+  return `<p>Fundo inicial ${money(event.openingFloat)} · Dinheiro esperado ${money(expectedCash(event))}
+    ${counted==null?'':` · Dinheiro contado ${money(counted)} · Diferença ${money(counted-expectedCash(event))}`}</p>`;
 }
-const sections={Dashboard:dashboard,Pedidos:queue,Produtos:products,Financeiro:cash};
-const labels={Dashboard:'Dashboard',Pedidos:'Pedidos',Produtos:'Produtos e estoque',Financeiro:'Financeiro'};
+function closeHistory() {
+  const groups=new Map();
+  for (const close of state.closes) {
+    const day=closedDay(close);
+    if (!groups.has(day)) groups.set(day,[]);
+    groups.get(day).push(close);
+  }
+  return `<h2>Fechamentos por dia</h2>${groups.size ? [...groups].map(([day,closes])=>`
+    <section class="card cash-section">
+      <div class="row spread"><h3>${dayLabel(day)}</h3><button class="alt" data-export="pdf" data-cash-day="${day}">Gerar PDF do fluxo do dia</button><span class="export-status" role="status"></span></div>
+      ${totals(closes.flatMap(close=>close.orders),closes.flatMap(close=>close.expenses))}
+      ${closes.map(close=>`<p><strong>${escape(close.event)}</strong></p>${cashReconciliation(close)}`).join('')}
+    </section>`).join('') : '<p>Nenhum caixa fechado.</p>'}`;
+}
+function cashControl() {
+  const menuURL=new URL('#cardapio',window.location.href).href;
+  const qr=qrcode(0,'M');
+  qr.addData(menuURL);
+  qr.make();
+  const inProgress=state.orders.some(order=>!['Entregue','Cancelado'].includes(order.status));
+  const control=state.cashOpen ? `<article class="card"><h2>Caixa aberto · ${escape(state.event)}</h2>
+    ${totals(state.orders,state.expenses)}${cashReconciliation(state)}
+    <form id="close"><label>Dinheiro contado (R$)<input name="countedCash" type="number" min="0" step=".01" max="999999" required></label>
+      <button ${inProgress?'disabled':''}>Fechar caixa</button>
+      ${inProgress?'<small>Entregue ou cancele os pedidos em aberto antes de fechar.</small>':''}</form></article>`
+    : `<article class="card"><h2>Caixa fechado</h2>
+      <form id="open"><label>Nome do evento<input name="event" maxlength="80" required></label>
+      <label>Fundo de troco (R$)<input name="openingFloat" type="number" min="0" step=".01" max="999999" required value="0"></label><button>Abrir caixa</button></form></article>`;
+  return `${control}<article class="card"><h2>QR code do cardápio</h2>
+    <p>Escaneie ou abra o link do cardápio. Nesta demo, o acesso é privado e os pedidos ficam neste navegador.</p>
+    <div class="qr-box"><img src="${qr.createDataURL(5,20)}" alt="QR code para abrir o cardápio"></div>
+    <a href="${escape(menuURL)}" target="_blank" rel="noopener">Abrir cardápio</a></article>${closeHistory()}`;
+}
+function cash() {
+  const pending=state.orders.filter(order=>order.status==='Aguardando pagamento').length;
+  return `${state.cashOpen?`<article class="card"><h2>${escape(state.event)}</h2>${totals(state.orders,state.expenses)}<p>${pending} pedido(s) aguardando pagamento</p></article>
+    <article class="card"><h2>Entradas do evento</h2>${state.orders.filter(order=>order.method).map(order=>`<p class="row spread"><span>Pedido ${number(order)} · ${paymentLabel(order.method)}</span><strong>${money(subtotal(order.items))}</strong></p>`).join('') || '<p>Nenhum pagamento confirmado.</p>'}</article>
+    <article class="card"><h2>Rentabilidade por produto</h2>${productReport(state.orders,state.expenses)}</article>
+    <h2>Despesas adicionais</h2><p class="muted">Registre despesas que ainda não estão no custo unitário dos produtos.</p>
+    <form class="card" id="expense"><label>Descrição<input name="description" maxlength="100" required></label>
+    <label>Valor (R$)<input name="amount" type="number" min=".01" max="9999" step=".01" required></label>
+    <label>Forma de pagamento<select name="method">${methods.map(method=>`<option>${method}</option>`).join('')}</select></label><button>Registrar despesa</button></form>
+    ${state.expenses.map(expense=>`<p class="card">${escape(expense.description)} · ${money(expense.amount)}${expense.method?' · '+paymentLabel(expense.method):''}</p>`).join('')}`
+    : '<p class="notice">Abra o caixa para registrar vendas e despesas. <a href="#caixa">Ir para Caixa</a></p>'}
+    ${closeHistory()}`;
+}
+function customers() {
+  return state.customers.length ? state.customers.map(customer=>`
+    <article class="card row spread"><div><h2>${escape(customer.name)}</h2>
+      <p>+${escape(customer.phone)} · ${customer.orderCount} pedido(s)</p></div>
+      <a class="contact-link" href="https://wa.me/${encodeURIComponent(customer.phone)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir WhatsApp de ${escape(customer.name)}">WhatsApp</a>
+    </article>`).join('') : '<p class="card">Quem fizer um pedido com nome e telefone aparece aqui.</p>';
+}
+function purchases() {
+  const lowStock=state.products.filter(product=>product.active && available(product)<=5);
+  return `<article class="card"><h2>Registrar reposição</h2>
+    <form id="purchase"><label>Produto<select name="productId" required><option value="">Selecione</option>${state.products.map(product=>`<option value="${product.id}">${escape(product.name)}</option>`).join('')}</select></label>
+    <label>Unidades para comprar<input name="qty" type="number" min="1" max="99999" step="1" required></label><button>Adicionar à lista</button></form>
+    ${lowStock.length?`<p class="muted">Estoque baixo: ${lowStock.map(product=>escape(product.name)+' ('+available(product)+')').join(' · ')}</p>`:''}</article>
+    ${state.purchases.map(purchase=>`<article class="card row spread">
+      <div><h3>${escape(purchase.name)}</h3><p>${purchase.qty} unidade(s) · ${purchase.received?'Recebida':purchase.canceled?'Cancelada':'A comprar'}</p></div>
+      ${purchase.received || purchase.canceled?'':`<div class="row"><button data-receive="${purchase.id}">Receber e repor estoque</button><button class="alt" data-cancel-purchase="${purchase.id}">Cancelar</button></div>`}
+    </article>`).join('') || '<p class="card">Nenhuma compra registrada.</p>'}`;
+}
+function tasks() {
+  return `<article class="card"><h2>Nova pendência</h2><form id="task">
+    <label>O que precisa ser feito?<input name="title" maxlength="80" required placeholder="Ex.: consertar o freezer"></label>
+    <label>Detalhes<input name="details" maxlength="180" placeholder="Opcional"></label><button>Adicionar pendência</button></form></article>
+    ${state.tasks.map(task=>`<article class="card row spread"><div><h3>${escape(task.title)}</h3>
+      <p>${task.done?'Resolvida':'Em aberto'}${task.details?' · '+escape(task.details):''}</p></div>
+    <button class="alt" data-update-task="${task.id}">${task.done?'Reabrir':'Marcar como resolvida'}</button></article>`).join('') || '<p class="card">Nenhuma pendência registrada.</p>'}`;
+}
+const sections={Dashboard:dashboard,Pedidos:queue,Produtos:products,Financeiro:cash,Caixa:cashControl,Clientes:customers,Compras:purchases,Pendências:tasks};
+const labels={Dashboard:'Dashboard',Pedidos:'Pedidos',Produtos:'Produtos e estoque',Financeiro:'Financeiro',Caixa:'Caixa',Clientes:'Clientes',Compras:'Compras',Pendências:'Pendências'};
 function render() {
   for (const link of document.querySelectorAll('[data-route]')) {
     if (link.hash===currentRoute()) link.setAttribute('aria-current','page');
@@ -173,20 +261,20 @@ document.addEventListener('click',event=>{
   if (data.export) downloadReport(button);
   if (data.add) {cart[data.add]=(cart[data.add]||0)+1;render();}
   if (data.remove) {cart[data.remove]--;render();}
-  if ('send' in data) {
+  if (data.receive || data.cancelPurchase || data.updateTask) {
     state=read();
-    const items=selected();
-    const requested=Object.values(cart).reduce((sum,quantity)=>sum+quantity,0);
-    if (items.reduce((sum,item)=>sum+item.qty,0)!==requested) {
-      cart=Object.fromEntries(items.map(item=>[item.id,item.qty]));
-      window.alert('O estoque mudou. Confira as quantidades disponíveis antes de enviar.');
-      return render();
+    const purchase=state.purchases.find(item=>item.id===Number(data.receive || data.cancelPurchase));
+    const task=state.tasks.find(item=>item.id===Number(data.updateTask));
+    if (purchase && !purchase.received && !purchase.canceled) {
+      if (data.receive) {
+        const product=state.products.find(item=>item.id===purchase.productId);
+        if (!product || product.stock+purchase.qty>99999) return window.alert('Confira o cadastro e o limite de estoque do produto.');
+        product.stock+=purchase.qty;
+        purchase.received=true;
+      } else purchase.canceled=true;
     }
-    if (!items.length) return render();
-    latest=state.next++;
-    sessionStorage.setItem('cantina-latest',latest);
-    state.orders.push({id:latest,items,createdAt:new Date().toISOString(),status:'Aguardando pagamento'});
-    cart={};save();
+    if (task) task.done=!task.done;
+    save();
   }
   if (data.toggle || data.next || data.cancel) {
     state=read();
@@ -199,13 +287,44 @@ document.addEventListener('click',event=>{
     save();
   }
 });
+app.addEventListener('input',event=>{
+  if (event.target.form?.id!=='customer-order') return;
+  if (event.target.name==='customerName') customerDraft.name=event.target.value;
+  if (event.target.name==='phone') customerDraft.phone=event.target.value;
+});
 app.addEventListener('submit',event=>{
   event.preventDefault();
   const form=event.target;
   const fields=new FormData(form);
   const value=name=>String(fields.get(name)||'').trim();
   state=read();
-  if (form.dataset.pay) {
+  if (form.id==='customer-order') {
+    if (!state.cashOpen) return render();
+    const digits=value('phone').replace(/\D/g,'');
+    const phone=digits.length===10 || digits.length===11?'55'+digits:digits;
+    const customerName=value('customerName');
+    if (!customerName || !/^55[1-9]{2}[2-9]\d{7,8}$/.test(phone)) {
+      return window.alert('Informe seu nome e um telefone brasileiro com DDD.');
+    }
+    const items=selected();
+    const requested=Object.values(cart).reduce((sum,quantity)=>sum+quantity,0);
+    if (items.reduce((sum,item)=>sum+item.qty,0)!==requested) {
+      cart=Object.fromEntries(items.map(item=>[item.id,item.qty]));
+      window.alert('O estoque mudou. Confira as quantidades disponíveis antes de enviar.');
+      return render();
+    }
+    if (!items.length) return render();
+    latest=state.next++;
+    sessionStorage.setItem('cantina-latest',latest);
+    const customer=state.customers.find(item=>item.phone===phone);
+    if (customer) {
+      customer.name=customerName;
+      customer.orderCount++;
+    } else state.customers.unshift({name:customerName,phone,orderCount:1});
+    state.orders.push({id:latest,items,customerName,customerPhone:phone,createdAt:new Date().toISOString(),status:'Aguardando pagamento'});
+    cart={};customerDraft={name:customerName,phone:value('phone')};return save();
+  }
+  if (form.dataset.pay && state.cashOpen) {
     const order=state.orders.find(item=>item.id===Number(form.dataset.pay));
     if (order?.status==='Aguardando pagamento' && methods.includes(value('method'))) {
       const enough=order.items.every(item=>state.products.find(product=>product.id===item.id)?.stock>=item.qty);
@@ -230,10 +349,29 @@ app.addEventListener('submit',event=>{
     if (existing) Object.assign(existing,fields);
     else state.products.push({id:Math.max(0,...state.products.map(item=>item.id))+1,...fields,active:true});
   }
-  if (form.id==='expense' && value('description')) state.expenses.push({description:value('description'),recordedAt:new Date().toISOString(),amount:Math.round(Number(value('amount'))*100)});
-  if (form.id==='close' && value('event') && state.orders.every(order=>['Entregue','Cancelado'].includes(order.status))) {
-    state.closes.unshift({event:state.event,closedAt:new Date().toISOString(),orders:state.orders,expenses:state.expenses});
-    state.event=value('event');state.orders=[];state.expenses=[];
+  if (form.id==='purchase') {
+    const product=state.products.find(item=>item.id===Number(value('productId')));
+    const qty=Number(value('qty'));
+    if (!product || !Number.isInteger(qty) || qty<1 || qty>99999) return;
+    state.purchases.unshift({id:state.workNext++,productId:product.id,name:product.name,qty});
+  }
+  if (form.id==='task' && value('title')) {
+    state.tasks.unshift({id:state.workNext++,title:value('title'),details:value('details'),done:false});
+  }
+  if (form.id==='open' && !state.cashOpen && value('event')) {
+    state.cashOpen=true;
+    state.event=value('event');
+    state.openingFloat=Math.round(Number(value('openingFloat'))*100);
+    state.openedAt=new Date().toISOString();
+  }
+  if (form.id==='expense' && state.cashOpen && value('description') && methods.includes(value('method'))) {
+    state.expenses.push({description:value('description'),method:value('method'),recordedAt:new Date().toISOString(),amount:Math.round(Number(value('amount'))*100)});
+  }
+  if (form.id==='close' && state.cashOpen && state.orders.every(order=>['Entregue','Cancelado'].includes(order.status))) {
+    state.closes.unshift({event:state.event,openedAt:state.openedAt,closedAt:new Date().toISOString(),openingFloat:state.openingFloat,
+      countedCash:Math.round(Number(value('countedCash'))*100),orders:state.orders,expenses:state.expenses});
+    state.cashOpen=false;state.event='';state.openingFloat=0;delete state.openedAt;
+    state.orders=[];state.expenses=[];
   }
   save();
 });
