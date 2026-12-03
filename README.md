@@ -11,7 +11,10 @@ Aplicação web. O cardápio público abre em `/`. A equipe entra em `/equipe`.
 
 ## Publicar
 
-Envie este código para um repositório privado do Mercado Solidário. A configuração do Cloudflare Workers está em `wrangler.jsonc`. Ele serve a pasta `dist/` e encaminha as rotas da API para o Supabase. É possível publicar integrando o repositório no Cloudflare ou usando `npx wrangler deploy` depois de autenticar e configurar os segredos. Para um ambiente local, copie `.env.example` para `.dev.vars`, preencha com as credenciais de um projeto de teste e execute `npx wrangler dev`. A configuração Vercel está em `vercel.json` para projetos elegíveis ao plano escolhido.
+1. Envie este código para um repositório privado do Mercado Solidário no GitHub.
+2. Na Vercel, use **Add New → Project** e importe o repositório. A pasta `dist/` serve o app e a pasta `api/` contém a função de servidor.
+3. Coloque as quatro variáveis de ambiente em **Settings → Environment Variables**, faça o deploy e abra `/equipe` para entrar como titular.
+4. Use o endereço `vercel.app` do projeto no primeiro teste. Um domínio próprio é opcional.
 
 ## Conferir o primeiro caixa
 
@@ -22,4 +25,4 @@ Envie este código para um repositório privado do Mercado Solidário. A configu
 - Na gestão, feche o caixa, confira o relatório, baixe uma cópia de backup e teste a restauração em um projeto separado.
 - Só então imprima o QR code do endereço público exibido em **Operação → Caixa**.
 
-O banco mantém uma cópia anterior à primeira atualização de cada dia, com retenção de 30 dias para as cópias diárias. Baixe cópias regularmente em Administração e guarde-as fora da hospedagem. As contas da equipe são administradas separadamente em Supabase Auth. Os dados da demo podem ser importados a partir do navegador em que foram utilizados.
+O banco mantém uma cópia anterior à primeira atualização de cada dia, com retenção de 30 dias para as cópias diárias. Baixe cópias regularmente em Administração e guarde-as fora da hospedagem. As contas da equipe são administradas separadamente em Supabase Auth. Se os dados da demo precisarem entrar em produção, exporte-os da origem da demo e importe o arquivo na Administração. Dados salvos no navegador ficam associados ao endereço que os criou.
