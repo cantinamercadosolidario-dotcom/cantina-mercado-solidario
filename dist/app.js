@@ -12,8 +12,16 @@ const app = document.querySelector('#app');
 let state = read();
 let cart = {};
 let latest;
-let tab = 'Pedidos';
-let view = location.hash === '#painel' ? 'painel' : 'cardapio';
+const routes = new Map([
+  ['#cardapio',null],['#dashboard','Dashboard'],['#pedidos','Pedidos'],
+  ['#estoque','Produtos'],['#financeiro','Financeiro']
+]);
+function currentRoute() {
+  if (location.hash==='#painel') return '#pedidos';
+  return routes.has(location.hash) ? location.hash : '#cardapio';
+}
+let tab = routes.get(currentRoute());
+let view = tab ? 'painel' : 'cardapio';
 const methods = ['Pix','Dinheiro','Cartão de crédito','Cartão de débito'];
 const legacyCard = 'Cartão';
 const paymentLabel = method => method===legacyCard ? 'Cartão sem modalidade' : method;
@@ -146,6 +154,15 @@ function cash() {
 const sections={Dashboard:dashboard,Pedidos:queue,Produtos:products,Financeiro:cash};
 const labels={Dashboard:'Dashboard',Pedidos:'Pedidos',Produtos:'Produtos e estoque',Financeiro:'Financeiro'};
 function render() {
+  for (const link of document.querySelectorAll('[data-route]')) {
+    if (link.hash===currentRoute()) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+  const pending = state.orders.filter(order=>order.status==='Aguardando pagamento').length;
+  const badge = document.querySelector('#pending-count');
+  badge.hidden=!pending;
+  badge.textContent=String(pending);
+  badge.setAttribute('aria-label',pending+' aguardando pagamento');
   const exportButtons = `<div class="row export-bar"><button class="alt" data-export="pdf">Exportar PDF</button>${view==='painel' && tab==='Financeiro'?'<button data-export="xlsx">Exportar planilha (.xlsx)</button>':''}<span class="export-status" role="status"></span></div>`;
   app.innerHTML = exportButtons + (view==='cardapio' ? menu() : `<section class="hero"><p class="eyebrow">Painel da equipe · Demonstração</p><h1>${labels[tab]}</h1><p>Dados deste navegador</p></section>${sections[tab]()}`);
 }
@@ -153,13 +170,6 @@ document.addEventListener('click',event=>{
   const button = event.target.closest('button');
   if (!button) return;
   const data = button.dataset;
-  if (data.view) {
-    if (data.tab) tab=data.tab;
-    view=data.view;
-    location.hash=view;
-    document.querySelector('#navigation').open=false;
-    render();
-  }
   if (data.export) downloadReport(button);
   if (data.add) {cart[data.add]=(cart[data.add]||0)+1;render();}
   if (data.remove) {cart[data.remove]--;render();}
@@ -228,6 +238,63 @@ app.addEventListener('submit',event=>{
   save();
 });
 latest=Number(sessionStorage.getItem('cantina-latest'));
-window.addEventListener('hashchange',()=>{view=location.hash==='#painel'?'painel':'cardapio';render();});
+const navigation = document.querySelector('#navigation');
+const menuToggle = document.querySelector('#menu-toggle');
+const menuClose = document.querySelector('#menu-close');
+const overlay = document.querySelector('#menu-overlay');
+const mobileHeader = document.querySelector('#mobile-header');
+const content = document.querySelector('#workspace-content');
+const mobileLayout = window.matchMedia('(max-width: 879px)');
+function setMenu(open,restoreFocus=true) {
+  open = open && mobileLayout.matches;
+  const wasOpen = navigation.classList.contains('is-open');
+  navigation.classList.toggle('is-open',open);
+  menuToggle.setAttribute('aria-expanded',String(open));
+  overlay.hidden=!open;
+  mobileHeader.inert=open;
+  content.inert=open;
+  document.body.classList.toggle('menu-open',open);
+  if (open) menuClose.focus();
+  else if (wasOpen && restoreFocus && mobileLayout.matches) menuToggle.focus();
+}
+menuToggle.addEventListener('click',()=>setMenu(true));
+for (const control of [menuClose,overlay]) control.addEventListener('click',()=>setMenu(false));
+mobileLayout.addEventListener('change',()=>setMenu(false,false));
+document.addEventListener('keydown',event=>{
+  if (!navigation.classList.contains('is-open')) return;
+  if (event.key==='Escape') {
+    setMenu(false);
+    return;
+  }
+  if (event.key!=='Tab') return;
+  const first=navigation.querySelector('a');
+  const last=navigation.querySelector('a[href="#financeiro"]');
+  if (event.shiftKey && document.activeElement===first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement===last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
+function showPage() {
+  tab=routes.get(currentRoute());
+  view=tab?'painel':'cardapio';
+  setMenu(false,false);
+  render();
+  const heading=app.querySelector('h1');
+  heading.tabIndex=-1;
+  heading.focus({preventScroll:true});
+  window.scrollTo(0,0);
+}
+navigation.addEventListener('click',event=>{
+  const link=event.target.closest('a');
+  if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (link.hash===location.hash || link.hash===currentRoute() && !location.hash) {
+    event.preventDefault();
+    showPage();
+  }
+});
+window.addEventListener('hashchange',showPage);
 window.addEventListener('storage',event=>{if(event.key===key){state=read();render();}});
 render();

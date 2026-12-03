@@ -1,13 +1,55 @@
 <!doctype html>
 <html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cantina Mercado Solidário</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f8f6ef;color:#202d24;font:16px system-ui,sans-serif}header{background:#173e30;color:white}nav,main{max-width:1040px;margin:auto;padding:20px 24px}nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1,h2,h3,p{margin:0 0 12px}h1{font:clamp(2.6rem,7vw,5rem) Georgia;letter-spacing:-.04em}button,input,select{font:inherit;border-radius:10px;padding:10px 13px;border:1px solid #b6c5b7}button{background:#216347;color:white;border-color:transparent;cursor:pointer}button.alt{background:#e4eee5;color:#194331}button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #c58712;outline-offset:2px}.hero{padding:35px 28px;background:#e6ecd9;border-radius:22px;margin:10px 0 22px}.eyebrow{color:#365a3c;font-weight:750}.grid{display:grid;grid-template-columns:2fr 1fr;gap:20px;align-items:start}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px}.card{background:#fff;border:1px solid #e0e5d8;border-radius:16px;padding:16px;margin-bottom:12px}.symbol{font-size:2rem;background:#fbefd6;border-radius:12px;padding:12px;margin-bottom:12px}.row,form{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.spread{justify-content:space-between}.muted{color:#4f6054}.money{font-weight:800}.notice{background:#f6e8be;padding:12px;border-radius:12px;margin-bottom:12px}small{font-size:.875rem}@media(max-width:680px){.grid{grid-template-columns:1fr}nav,main{padding:14px}.hero{padding:22px}}
-body{background:#f5f4ef;color:#20201e}header{background:#191918;border-bottom:4px solid #f6bc26}nav{position:relative}.brand{display:flex;align-items:center;gap:14px;color:#fff;font-weight:700}.brand img{width:135px;mix-blend-mode:screen}.brand span{color:#ffca36;font-size:.85rem}.hero{background:#222220;color:white;border-bottom:5px solid #ffca36}.eyebrow{color:#ffca36}button{background:#ffca36;color:#1c1c19;font-weight:700}button.alt{background:#eeede8;color:#292924}.symbol{background:#fff0bd}.muted{color:#585851}details{position:relative}summary{cursor:pointer;padding:9px 12px;background:#ffca36;color:#222;border-radius:9px;font-weight:700;list-style:none}summary::-webkit-details-marker{display:none}.links{position:absolute;z-index:1;left:0;top:calc(100% + 8px);width:230px;background:#fff;border:1px solid #dedbd1;border-radius:12px;padding:8px;box-shadow:0 8px 25px #0003}.links button{display:block;text-align:left;width:100%;margin:3px 0}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:12px}.metrics .card{margin:0}.metrics strong{display:block;font-size:1.4rem;margin-top:5px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:10px;border-bottom:1px solid #e7e4db;white-space:nowrap}label{display:grid;gap:4px;font-size:.875rem}label input{max-width:155px}footer{max-width:1040px;margin:12px auto;padding:16px 24px;border-top:1px solid #dedbd1;display:flex;align-items:center;gap:18px}footer img{width:84px}.card a{color:inherit}
+*{box-sizing:border-box}body{margin:0;background:#f8f6ef;color:#202d24;font:16px system-ui,sans-serif}header{background:#173e30;color:white}main{max-width:1040px;margin:auto;padding:20px 24px}h1,h2,h3,p{margin:0 0 12px}h1{font:clamp(2.6rem,7vw,5rem) Georgia;letter-spacing:-.04em}button,input,select{font:inherit;border-radius:10px;padding:10px 13px;border:1px solid #b6c5b7}button{background:#216347;color:white;border-color:transparent;cursor:pointer}button.alt{background:#e4eee5;color:#194331}button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #c58712;outline-offset:2px}.hero{padding:35px 28px;background:#e6ecd9;border-radius:22px;margin:10px 0 22px}.eyebrow{color:#365a3c;font-weight:750}.grid{display:grid;grid-template-columns:2fr 1fr;gap:20px;align-items:start}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px}.card{background:#fff;border:1px solid #e0e5d8;border-radius:16px;padding:16px;margin-bottom:12px}.symbol{font-size:2rem;background:#fbefd6;border-radius:12px;padding:12px;margin-bottom:12px}.row,form{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.spread{justify-content:space-between}.muted{color:#4f6054}.money{font-weight:800}.notice{background:#f6e8be;padding:12px;border-radius:12px;margin-bottom:12px}small{font-size:.875rem}@media(max-width:680px){.grid{grid-template-columns:1fr}main{padding:14px}.hero{padding:22px}}
+body{background:#f5f4ef;color:#20201e}header{background:#191918;border-bottom:4px solid #f6bc26}.brand{display:flex;align-items:center;gap:14px;color:#fff;font-weight:700}.brand img{width:135px;mix-blend-mode:screen}.brand span{color:#ffca36;font-size:.85rem}.hero{background:#222220;color:white;border-bottom:5px solid #ffca36}.eyebrow{color:#ffca36}button{background:#ffca36;color:#1c1c19;font-weight:700}button.alt{background:#eeede8;color:#292924}.symbol{background:#fff0bd}.muted{color:#585851}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:12px}.metrics .card{margin:0}.metrics strong{display:block;font-size:1.4rem;margin-top:5px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:10px;border-bottom:1px solid #e7e4db;white-space:nowrap}label{display:grid;gap:4px;font-size:.875rem}label input{max-width:155px}footer{max-width:1040px;margin:12px auto;padding:16px 24px;border-top:1px solid #dedbd1;display:flex;align-items:center;gap:18px}footer img{width:84px}.card a{color:inherit}
 .export-bar{margin:0 0 18px}.export-status:empty{display:none}.export-bar button:disabled{cursor:wait}@font-face{font-family:Inter;src:url(vendor/inter.woff2) format('woff2');font-weight:100 900;font-display:swap}
-body{font-family:Inter,system-ui,sans-serif}h1{font:800 clamp(2.4rem,6vw,4.6rem)/1.07 Inter,system-ui,sans-serif;letter-spacing:-.05em}body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:url(logo-mercado.png) center/ min(76vw,680px) auto no-repeat;filter:invert(1);opacity:.055}body{position:relative;isolation:isolate}nav{justify-content:flex-start}nav .brand{margin-left:auto}
+body{font-family:Inter,system-ui,sans-serif}h1{font:800 clamp(2.4rem,6vw,4.6rem)/1.07 Inter,system-ui,sans-serif;letter-spacing:-.05em}body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:url(logo-mercado.png) center/ min(76vw,680px) auto no-repeat;filter:invert(1);opacity:.055}body{position:relative;isolation:isolate}
 </style>
-<header><nav><details id="navigation"><summary>☰ Menu</summary><div class="links">
-<button class="alt" data-view="cardapio">Cardápio</button><button class="alt" data-view="painel" data-tab="Dashboard">Dashboard</button><button class="alt" data-view="painel" data-tab="Pedidos">Pedidos</button><button class="alt" data-view="painel" data-tab="Produtos">Produtos e estoque</button><button class="alt" data-view="painel" data-tab="Financeiro">Financeiro</button>
-</div></details><div class="brand"><img src="logo-mercado.png" alt="Mercado Solidário"><span>CANTINA</span></div></nav></header>
-<main id="app"></main><footer><img src="logo-vem.webp" alt="Vem pra Casa"><small>Associação Beneficente Vem pra Casa</small></footer>
+<link rel="stylesheet" href="navigation.css">
+<header class="mobile-header" id="mobile-header">
+  <button type="button" class="menu-toggle" id="menu-toggle" aria-controls="navigation" aria-expanded="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    Menu
+  </button>
+  <div class="brand"><img src="logo-mercado.png" alt="Mercado Solidário"></div>
+</header>
+<div class="menu-overlay" id="menu-overlay" hidden></div>
+<aside class="sidebar" id="navigation" aria-label="Menu da cantina">
+  <div class="sidebar-head">
+    <a class="brand" href="#cardapio"><img src="logo-mercado.png" alt="Cantina Mercado Solidário"></a>
+    <button type="button" class="menu-close" id="menu-close" aria-label="Fechar menu">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+    </button>
+  </div>
+  <nav class="sidebar-nav" aria-label="Páginas da cantina">
+    <section aria-labelledby="nav-atendimento">
+      <h2 id="nav-atendimento">Atendimento</h2>
+      <a class="nav-item" href="#cardapio" data-route>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v8m4-8v8m4-8v8M5 7h8m-4 4v10M19 21V3c-2 2-3 5-3 8h3"/></svg>Cardápio
+      </a>
+      <a class="nav-item" href="#pedidos" data-route>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6m-6 4h6"/></svg>Pedidos
+        <span class="nav-count" id="pending-count" hidden></span>
+      </a>
+    </section>
+    <section aria-labelledby="nav-gestao">
+      <h2 id="nav-gestao">Gestão</h2>
+      <a class="nav-item" href="#dashboard" data-route>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M8 16v-4m5 4V8m5 8V5"/></svg>Dashboard
+      </a>
+      <a class="nav-item" href="#estoque" data-route>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4m-9 4v10M7.5 5l9 4"/></svg>Produtos e estoque
+      </a>
+      <a class="nav-item" href="#financeiro" data-route>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M7 12h.01m10 0h.01"/></svg>Financeiro
+      </a>
+    </section>
+  </nav>
+  <div class="sidebar-footer">Cantina Mercado Solidário</div>
+</aside>
+<div class="workspace-content" id="workspace-content">
+  <main id="app"></main>
+  <footer><img src="logo-vem.webp" alt="Vem pra Casa"><small>Associação Beneficente Vem pra Casa</small></footer>
+</div>
 <script src="exports.js" defer></script><script src="app.js" defer></script></html>
