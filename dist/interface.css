@@ -73,3 +73,7 @@ tbody tr:last-child td,tbody tr:last-child th{border-bottom:0}
   .is-cardapio .mobile-order-bar{position:fixed;left:0;right:0;bottom:0;margin:0}
   .is-cardapio:has(.mobile-order-bar) .app-footer{margin-bottom:80px}
 }
+.menu-address{margin-top:14px;max-width:35rem}
+.menu-address input{max-width:none;width:100%}
+#qr-action-status:empty{display:none}
+#qr-action-status{margin:8px 0 0}

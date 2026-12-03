@@ -187,8 +187,9 @@ function closeHistory() {
       ${closes.map(close=>`<p><strong>${escape(close.event)}</strong></p>${cashReconciliation(close)}`).join('')}
     </section>`).join('') : '<p>Nenhum caixa fechado.</p>'}`;
 }
+const customerMenuURL = () => new URL('#cardapio',window.location.href).href;
 function cashControl() {
-  const menuURL=new URL('#cardapio',window.location.href).href;
+  const menuURL=customerMenuURL();
   const qr=qrcode(0,'M');
   qr.addData(menuURL);
   qr.make();
@@ -205,7 +206,11 @@ function cashControl() {
   return `${control}<article class="card"><h2>QR code do cardápio</h2>
     <p>Escaneie ou abra o link do cardápio. Nesta demo, o acesso é privado e os pedidos ficam neste navegador.</p>
     <div class="qr-box"><img src="${qr.createDataURL(5,20)}" alt="QR code para abrir o cardápio"></div>
-    <a href="${escape(menuURL)}" target="_blank" rel="noopener">Abrir cardápio</a></article>${closeHistory()}`;
+    <div class="row"><button type="button" data-copy-menu>Copiar link</button>
+    <button type="button" class="alt" data-print-qr>Baixar imagem para imprimir</button>
+    <a href="${escape(menuURL)}" target="_blank" rel="noopener">Abrir cardápio</a></div>
+    <label class="menu-address">Link do cardápio<input type="url" readonly value="${escape(menuURL)}"></label>
+    <p role="status" id="qr-action-status"></p></article>${closeHistory()}`;
 }
 function cash() {
   const pending=state.orders.filter(order=>order.status==='Aguardando pagamento').length;
@@ -274,6 +279,8 @@ document.addEventListener('click',event=>{
   if (!button) return;
   const data = button.dataset;
   if (data.export) downloadReport(button);
+  if ('copyMenu' in data) copyMenuLink();
+  if ('printQr' in data) downloadQrCard(button);
   if (data.add) {cart[data.add]=(cart[data.add]||0)+1;render();}
   if (data.remove) {cart[data.remove]--;render();}
   if (data.receive || data.cancelPurchase || data.updateTask) {

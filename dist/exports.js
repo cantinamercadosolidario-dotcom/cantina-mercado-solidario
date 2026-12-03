@@ -192,3 +192,84 @@ async function downloadReport(button) {
     button.disabled=false;
   }
 }
+
+async function copyMenuLink() {
+  const status=document.querySelector('#qr-action-status');
+  try {
+    await navigator.clipboard.writeText(customerMenuURL());
+    status.textContent='Link copiado.';
+  } catch {
+    const field=document.querySelector('.menu-address input');
+    field.focus();
+    field.select();
+    status.textContent='Selecione Copiar para guardar o link.';
+  }
+}
+async function downloadQrCard(button) {
+  const status=document.querySelector('#qr-action-status');
+  button.disabled=true;
+  status.textContent='Preparando imagem…';
+  try {
+    const qr=qrcode(0,'M');
+    qr.addData(customerMenuURL());
+    qr.make();
+    const logo=new Image();
+    logo.src='logo-mercado-transparente.png';
+    await logo.decode();
+    await document.fonts.ready;
+    const canvas=document.createElement('canvas');
+    canvas.width=1200;
+    canvas.height=1600;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#fffefa';
+    ctx.fillRect(0,0,1200,1600);
+    ctx.fillStyle='#191918';
+    ctx.fillRect(0,0,1200,320);
+    ctx.fillStyle='#ffca36';
+    ctx.fillRect(0,320,1200,15);
+    ctx.drawImage(logo,330,70,540,176);
+    ctx.textAlign='center';
+    ctx.fillStyle='#191918';
+    ctx.font='800 83px Inter, sans-serif';
+    ctx.fillText('Peça por aqui',600,488);
+    ctx.fillStyle='#504839';
+    ctx.font='500 37px Inter, sans-serif';
+    ctx.fillText('Escaneie com a câmera do celular',600,557);
+    const count=qr.getModuleCount();
+    const step=Math.floor(580/(count+8));
+    const box=step*(count+8);
+    const x=Math.floor((1200-box)/2);
+    const y=628;
+    ctx.fillStyle='#ffffff';
+    ctx.fillRect(x,y,box,box);
+    ctx.strokeStyle='#e5d9ba';
+    ctx.lineWidth=3;
+    ctx.strokeRect(x-2,y-2,box+4,box+4);
+    ctx.fillStyle='#000';
+    for (let row=0;row<count;row++) {
+      for (let col=0;col<count;col++) {
+        if (qr.isDark(row,col)) ctx.fillRect(x+(col+4)*step,y+(row+4)*step,step,step);
+      }
+    }
+    ctx.fillStyle='#191918';
+    ctx.font='700 43px Inter, sans-serif';
+    ctx.fillText('Pagamento no balcão',600,1314);
+    ctx.fillStyle='#69573a';
+    ctx.font='500 31px Inter, sans-serif';
+    ctx.fillText('Cantina Mercado Solidário',600,1385);
+    ctx.font='500 26px Inter, sans-serif';
+    ctx.fillText('Façamos bem a todos. · Gálatas 6:10',600,1464);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    if (!blob) throw new Error('Falha ao criar imagem');
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement('a');
+    link.href=url;link.download='qr-cardapio-mercado-solidario.png';link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    status.textContent='Imagem gerada.';
+  } catch (error) {
+    console.error(error);
+    status.textContent='Não foi possível gerar a imagem. Tente novamente.';
+  } finally {
+    button.disabled=false;
+  }
+}
