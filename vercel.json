@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "node --check api/cantina.mjs && node --check dist/app.js && node --check dist/online.js",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/equipe", "destination": "/index.html" },
+    { "source": "/api/:action", "destination": "/api/cantina?action=:action" }
+  ],
+  "headers": [
+    { "source": "/(.*)", "headers": [
+      { "key": "X-Content-Type-Options", "value": "nosniff" },
+      { "key": "Referrer-Policy", "value": "same-origin" }
+    ] }
+  ]
+}

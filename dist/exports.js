@@ -2,9 +2,9 @@ const exportDate = new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:
 const exportMoney = {money:true};
 const column = (name,options={}) => ({name,...options});
 const monetaryColumns = names => names.map(name=>column(name,exportMoney));
-const dateLabel = date => date ? exportDate.format(new Date(date)) : '';
+const dateLabel = date => date && Number.isFinite(Date.parse(date)) ? exportDate.format(new Date(date)) : '';
 const cashSummaryColumns = [column('Evento'),...monetaryColumns([
-  'Pix','Dinheiro','Crédito','Débito','Cartão sem modalidade','Total de entradas',
+  'Pix','Dinheiro','Crédito','Débito','Cartão sem modalidade','Faturamento líquido',
   'Custo dos itens','Despesas','Lucro bruto','Resultado após despesas'
 ])];
 function cashSummaryRow(name,r) {
@@ -24,10 +24,12 @@ function financeReport({day,month,start,end,issuer}={}) {
   const allOrders=events.flatMap(event=>event.orders);
   const allExpenses=events.flatMap(event=>event.expenses);
   const movements=[];
+  const repasses=state.repasses.filter(item=>daily?item.day===day:monthly?item.day.slice(0,7)===month:ranged?item.day>=start&&item.day<=end:true);
   for (const event of events) {
     for (const order of event.orders.filter(item=>item.method)) {
       movements.push([event.event,dateLabel(order.paidAt),'Entrada',number(order),paymentLabel(order.method),
         subtotal(order.items),0,order.paidBy||'',order.items.map(item=>item.qty+' × '+item.name).join(', ')+(order.paymentNote?' · '+order.paymentNote:'')]);
+      if (order.status==='Estornado'&&order.refund) movements.push([event.event,dateLabel(order.refund.at),'Estorno',number(order),paymentLabel(order.method),0,subtotal(order.items),order.refund.by,order.refund.reason]);
     }
     for (const expense of event.expenses) {
       movements.push([event.event,dateLabel(expense.recordedAt),'Saída','',paymentLabel(expense.method)||'',0,expense.amount,'',expense.description]);
@@ -42,7 +44,8 @@ function financeReport({day,month,start,end,issuer}={}) {
     {name:'Conferência de dinheiro',columns:[column('Evento'),...monetaryColumns(['Fundo de troco','Dinheiro esperado','Dinheiro contado','Diferença'])],
       rows:events.filter(event=>event.openingFloat!=null).map(event=>[event.event,event.openingFloat,expectedCash(event),event.countedCash,event.countedCash==null?null:event.countedCash-expectedCash(event)])},
     {name:'Fluxo de caixa',columns:[column('Evento'),column('Data e hora'),column('Tipo'),column('Pedido'),column('Pagamento'),...monetaryColumns(['Entradas','Saídas']),column('Recebido por'),column('Descrição e observação')],rows:movements},
-    {name:'Rentabilidade por produto',columns:[column('Evento'),...profitTable('',{products:[]}).columns],rows:profitability.flatMap(table=>table.rows.map(row=>[table.name,...row]))}
+    {name:'Rentabilidade por produto',columns:[column('Evento'),...profitTable('',{products:[]}).columns],rows:profitability.flatMap(table=>table.rows.map(row=>[table.name,...row]))},
+    ...(repasses.length?[{name:'Repasses ao Mercado Solidário',columns:[column('Data'),...monetaryColumns(['Valor']),column('Responsável'),column('Observação')],rows:repasses.map(item=>[dayLabel(item.day),item.amount,item.recordedBy||'',item.description||''])}]:[])
   ], note:'Resultado após despesas = faturamento − custo dos itens vendidos − despesas adicionais. Campos de custo e lucro em branco indicam custo histórico indisponível.'};
 }
 function pageReport() {
@@ -177,7 +180,7 @@ async function saveWorkbook(model) {
 async function downloadReport(button) {
   const fields=button.parentElement;
   const status=fields.querySelector('[role="status"]');
-  const issuer=fields.querySelector('[data-report-issuer]')?.value.trim();
+  const issuer=hosted?profile.name:fields.querySelector('[data-report-issuer]')?.value.trim();
   const month=fields.querySelector('[data-report-month]')?.value;
   const daily='cashDay' in button.dataset;
   const monthly='cashMonth' in button.dataset;

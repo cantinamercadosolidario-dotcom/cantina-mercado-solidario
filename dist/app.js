@@ -16,9 +16,14 @@ let customerDraft={name:'',phone:''};
 const routes = new Map([
   ['#cardapio',null],['#dashboard','Dashboard'],['#pedidos','Pedidos'],
   ['#estoque','Produtos'],['#financeiro','Financeiro'],['#caixa','Caixa'],['#clientes','Clientes'],
-  ['#compras','Compras'],['#pendencias','Pendências']
+  ['#compras','Compras'],['#pendencias','Pendências'],['#administracao','Administração']
 ]);
 function currentRoute() {
+  if (hosted) {
+    if (!teamPage) return '#cardapio';
+    if (!canManage()) return '#pedidos';
+    if (!routes.get(location.hash)) return location.hash==='#painel'?'#pedidos':'#dashboard';
+  }
   if (location.hash==='#painel') return '#pedidos';
   return routes.has(location.hash) ? location.hash : '#cardapio';
 }
@@ -34,13 +39,18 @@ const number = order => '#' + String(order.id).padStart(3,'0');
 const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const subtotal = items => items.reduce((total,item) => total + item.price * item.qty,0);
 function read() {
-  const saved = JSON.parse(localStorage.getItem(key) || 'null') || structuredClone(initial);
+  const saved=hosted ? (serverState?structuredClone(serverState):{...structuredClone(initial),products:[]}) :
+    JSON.parse(localStorage.getItem(key)||'null')||structuredClone(initial);
+  return normalize(saved);
+}
+function normalize(saved) {
   saved.cashOpen ??= Boolean(saved.event);
   saved.openingFloat ??= 0;
   saved.customers ??= [];
   saved.purchases ??= [];
   saved.tasks ??= [];
   saved.workNext ??= 1;
+  saved.repasses ??= [];
   saved.products = saved.products.map(product => {
     const example = initial.products.find(item => item.id===product.id);
     return {cost:example?.cost ?? null,stock:example?.stock ?? 0,...product};
@@ -48,6 +58,10 @@ function read() {
   return saved;
 }
 function save() {
+  if (hosted) {
+    if (canManage()) return onlineAction('state',{revision:serverRevision,data:state});
+    return undefined;
+  }
   localStorage.setItem(key,JSON.stringify(state));
   render();
 }
@@ -63,8 +77,8 @@ function selected() {
 }
 function menu() {
   const items = selected();
-  const order = [state,...state.closes].flatMap(event=>event.orders).find(item=>item.id===latest);
-  return `<section class="hero menu-hero"><p class="eyebrow">${state.cashOpen?'Cantina aberta':'Cantina fechada'} · Demonstração</p><h1>O que vamos pedir?</h1><p>Escolha no cardápio e pague no balcão com a senha do pedido.</p></section>
+  const order = hosted?activeReceipt:[state,...state.closes].flatMap(event=>event.orders).find(item=>item.id===latest);
+  return `<section class="hero menu-hero"><p class="eyebrow">${state.cashOpen?'Cantina aberta':'Cantina fechada'}${hosted?'':' · Demonstração'}</p><h1>O que vamos pedir?</h1><p>Escolha no cardápio e pague no balcão com a senha do pedido.</p></section>
   <section class="card mission-note" aria-label="Nossa missão">
     <p><strong>Essa cantina apoia o Mercado Solidário no cuidado com famílias da nossa comunidade.</strong></p>
     <blockquote>“Façamos bem a todos.” <span>Gálatas 6:10</span></blockquote>
@@ -81,21 +95,22 @@ function menu() {
   ${state.cashOpen && items.length ? `<form id="customer-order" class="order-form">
     <label>Seu nome<input name="customerName" autocomplete="name" required maxlength="80" value="${escape(customerDraft.name)}"></label>
     <label>Telefone com DDD<input name="phone" type="tel" autocomplete="tel" required maxlength="24" value="${escape(customerDraft.phone)}"></label>
-    <small class="muted">A cantina guarda seu nome e telefone na lista de clientes para poder falar com você. Na demonstração, use dados fictícios.</small>
+    <small class="muted">A cantina usa seu nome e telefone para identificar o pedido e entrar em contato.${hosted?'':' Na demonstração, use dados fictícios.'}</small>
     <button>Enviar pedido</button></form>` : !state.cashOpen ? '<p class="notice">A cantina recebe pedidos quando o caixa está aberto.</p>' : ''}</aside></div>
   ${items.length && state.cashOpen ? `<div class="mobile-order-bar"><span>${items.reduce((sum,item)=>sum+item.qty,0)} item(ns) <strong>${money(subtotal(items))}</strong></span><a href="#cardapio" data-jump-order>Ver pedido</a></div>` : ''}`;
 }
 function queue() {
-  return state.orders.slice().reverse().map(order => `<article class="card queue-card">
+  return counterForm()+(state.orders.slice().reverse().map(order => `<article class="card queue-card">
     <div class="row spread"><h3 class="order-id">${number(order)} <span class="order-status ${order.method?'is-paid':''}">${order.status}</span></h3><strong>${money(subtotal(order.items))}</strong></div>
     <p>${order.items.map(item => `${item.qty} × ${escape(item.name)}`).join(' · ')}</p>
     ${order.customerName ? `<p>Cliente: ${escape(order.customerName)}</p>` : ''}
     ${order.method ? `<p class="muted">Comanda fechada · ${paymentLabel(order.method)}${order.paidBy?' · '+escape(order.paidBy):''}</p>` : ''}
     ${order.status==='Aguardando pagamento' ? `<form data-pay="${order.id}"><label>Forma de pagamento<select name="method" required><option value="">Selecione</option>${methods.map(method => `<option>${method}</option>`).join('')}</select></label>
-    <label>Recebido por<input name="operator" maxlength="80" autocomplete="name" required></label>
+    ${hosted?'':'<label>Recebido por<input name="operator" maxlength="80" autocomplete="name" required></label>'}
     <label>Observação (opcional)<input name="paymentNote" maxlength="120"></label><button>Fechar comanda</button><button class="alt" type="button" data-cancel="${order.id}">Cancelar pedido</button></form>` : ''}
+    ${hosted&&canManage()&&order.method&&order.status!=='Estornado'?`<details><summary>Estornar venda</summary><form data-refund="${order.id}"><label>Motivo<input name="reason" maxlength="120" required></label><label><input type="checkbox" name="restock"> Devolver ao estoque</label><button type="submit" class="alt">Confirmar estorno</button></form></details>`:''}
     ${['Em preparo','Pronto'].includes(order.status) ? `<button data-next="${order.id}">${order.status==='Pronto'?'Marcar como entregue':'Marcar como pronto'}</button>` : ''}
-  </article>`).join('') || '<p class="card">Os pedidos enviados aparecem aqui.</p>';
+  </article>`).join('') || '<p class="card">Os pedidos enviados aparecem aqui.</p>');
 }
 function productFields(product={}) {
   const amount = cents => cents == null ? '' : (cents/100).toFixed(2);
@@ -113,7 +128,7 @@ function products() {
       <form data-product="${product.id}">${productFields(product)}<button>Salvar produto</button><button type="button" class="alt" data-toggle="${product.id}">${product.active?'Pausar venda':'Disponibilizar'}</button></form></article>`).join('');
 }
 function report(orders,expenses) {
-  const paid=orders.filter(order=>order.method);
+  const paid=orders.filter(order=>order.method&&order.status!=='Estornado');
   const rows=new Map();
   const methodsTotal=Object.fromEntries(reportMethods.map(method=>[method,0]));
   for (const order of paid) {
@@ -184,32 +199,32 @@ function closeHistory() {
   }
   return `<h2>Fechamentos por dia</h2>${groups.size ? [...groups].map(([day,closes])=>`
     <section class="card cash-section">
-      <h3>${dayLabel(day)}</h3><div class="row report-fields"><label>Responsável pela emissão<input data-report-issuer maxlength="80" autocomplete="name" required></label>
-      <button type="button" class="alt" data-export="pdf" data-cash-day="${day}">Gerar PDF diário</button><span class="export-status" role="status"></span></div>
+      <h3>${dayLabel(day)}</h3><div class="row report-fields">${hosted?'':'<label>Responsável pela emissão<input data-report-issuer maxlength="80" autocomplete="name" required></label>'}
+      <button type="button" class="alt" data-export="pdf" data-cash-day="${escape(day)}">Gerar PDF diário</button><span class="export-status" role="status"></span></div>
       ${totals(closes.flatMap(close=>close.orders),closes.flatMap(close=>close.expenses))}
       ${closes.map(close=>`<p><strong>${escape(close.event)}</strong></p>${cashReconciliation(close)}`).join('')}
     </section>`).join('') : '<p>Nenhum caixa fechado.</p>'}`;
 }
-const customerMenuURL = () => new URL('#cardapio',window.location.href).href;
+const customerMenuURL = () => new URL(hosted?'/':'#cardapio',window.location.href).href;
 function cashControl() {
   const menuURL=customerMenuURL();
   const qr=qrcode(0,'M');
   qr.addData(menuURL);
   qr.make();
-  const inProgress=state.orders.some(order=>!['Entregue','Cancelado'].includes(order.status));
+  const inProgress=state.orders.some(order=>!['Entregue','Cancelado','Estornado'].includes(order.status));
   const control=state.cashOpen ? `<article class="card"><h2>Caixa aberto · ${escape(state.event)}</h2>
     ${totals(state.orders,state.expenses)}${cashReconciliation(state)}
     ${state.openedBy?`<p>Aberto por ${escape(state.openedBy)} · ${dateLabel(state.openedAt)}</p>`:''}
-    <form id="close"><label>Responsável pelo fechamento<input name="operator" maxlength="80" autocomplete="name" required></label><label>Dinheiro contado (R$)<input name="countedCash" type="number" min="0" step=".01" max="999999" required></label>
+    <form id="close">${hosted?'':'<label>Responsável pelo fechamento<input name="operator" maxlength="80" autocomplete="name" required></label>'}<label>Dinheiro contado (R$)<input name="countedCash" type="number" min="0" step=".01" max="999999" required></label>
       <button ${inProgress?'disabled':''}>Fechar caixa</button>
       ${inProgress?'<small>Entregue ou cancele os pedidos em aberto antes de fechar.</small>':''}</form></article>`
     : `<article class="card"><h2>Caixa fechado</h2>
       <form id="open"><label>Data<input name="businessDate" type="date" value="${cashDay.format(new Date())}" required></label>
       <label>Nome do culto ou evento<input name="event" maxlength="80" placeholder="Ex.: Culto da manhã" required></label>
-      <label>Responsável pela abertura<input name="operator" maxlength="80" autocomplete="name" required></label>
+      ${hosted?'':'<label>Responsável pela abertura<input name="operator" maxlength="80" autocomplete="name" required></label>'}
       <label>Fundo de troco (R$)<input name="openingFloat" type="number" min="0" step=".01" max="999999" required value="0"></label><button>Abrir caixa</button></form></article>`;
   return `${control}<article class="card"><h2>QR code do cardápio</h2>
-    <p>Escaneie ou abra o link do cardápio. Nesta demo, o acesso é privado e os pedidos ficam neste navegador.</p>
+    <p>Escaneie ou abra o link do cardápio.${hosted?' Os pedidos aparecem na fila da equipe.':' Nesta demo, o acesso é privado e os pedidos ficam neste navegador.'}</p>
     <div class="qr-box"><img src="${qr.createDataURL(5,20)}" alt="QR code para abrir o cardápio"></div>
     <div class="row"><button type="button" data-copy-menu>Copiar link</button>
     <button type="button" class="alt" data-print-qr>Baixar imagem para imprimir</button>
@@ -221,13 +236,19 @@ function cash() {
   const pending=state.orders.filter(order=>order.status==='Aguardando pagamento').length;
   return `<article class="card"><h2>Relatório mensal</h2><p class="muted">Inclui os caixas fechados no mês selecionado.</p>
     <div class="row report-fields"><label>Mês<input data-report-month type="month" value="${cashDay.format(new Date()).slice(0,7)}" required></label>
-    <label>Responsável pela emissão<input data-report-issuer maxlength="80" autocomplete="name" required></label>
+    ${hosted?'':'<label>Responsável pela emissão<input data-report-issuer maxlength="80" autocomplete="name" required></label>'}
     <button type="button" class="alt" data-export="pdf" data-cash-month>Gerar PDF mensal</button>
     <button type="button" class="alt" data-export="xlsx" data-cash-month>Baixar planilha do mês</button><span class="export-status" role="status"></span></div></article>
     <article class="card"><h2>Planilha por período</h2><p class="muted">Selecione as datas dos caixas fechados.</p>
     <div class="row report-fields"><label>Data inicial<input data-report-start type="date" value="${cashDay.format(new Date()).slice(0,7)}-01" required></label>
     <label>Data final<input data-report-end type="date" value="${cashDay.format(new Date())}" required></label>
     <button type="button" class="alt" data-export="xlsx" data-cash-range>Baixar planilha do período</button><span class="export-status" role="status"></span></div></article>
+    ${hosted?`<article class="card"><h2>Repasses ao Mercado Solidário</h2>
+    <p class="muted">Registre o valor efetivamente repassado. O lançamento fica no histórico de repasses.</p>
+    <form id="repasse"><label>Data<input type="date" name="day" value="${cashDay.format(new Date())}" required></label>
+    <label>Valor (R$)<input type="number" name="amount" min=".01" max="999999" step=".01" required></label>
+    <label>Observação<input name="description" maxlength="100"></label><button>Registrar repasse</button></form>
+    ${state.repasses.map(item=>`<p>${escape(dayLabel(item.day))} · ${money(item.amount)} · ${escape(item.description||item.recordedBy||'')}</p>`).join('')}</article>`:''}
     ${state.cashOpen?`<article class="card"><h2>${escape(state.event)}</h2>${totals(state.orders,state.expenses)}<p>${pending} pedido(s) aguardando pagamento</p></article>
     <article class="card"><h2>Entradas do evento</h2>${state.orders.filter(order=>order.method).map(order=>`<p class="row spread"><span>Pedido ${number(order)} · ${paymentLabel(order.method)}</span><strong>${money(subtotal(order.items))}</strong></p>`).join('') || '<p>Nenhum pagamento confirmado.</p>'}</article>
     <article class="card"><h2>Rentabilidade por produto</h2>${productReport(state.orders,state.expenses)}</article>
@@ -265,9 +286,11 @@ function tasks() {
       <p>${task.done?'Resolvida':'Em aberto'}${task.details?' · '+escape(task.details):''}</p></div>
     <button class="alt" data-update-task="${task.id}">${task.done?'Reabrir':'Marcar como resolvida'}</button></article>`).join('') || '<p class="card">Nenhuma pendência registrada.</p>'}`;
 }
-const sections={Dashboard:dashboard,Pedidos:queue,Produtos:products,Financeiro:cash,Caixa:cashControl,Clientes:customers,Compras:purchases,Pendências:tasks};
-const labels={Dashboard:'Dashboard',Pedidos:'Pedidos',Produtos:'Produtos e estoque',Financeiro:'Financeiro',Caixa:'Caixa',Clientes:'Clientes',Compras:'Compras',Pendências:'Pendências'};
+const sections={Administração:adminPanel,Dashboard:dashboard,Pedidos:queue,Produtos:products,Financeiro:cash,Caixa:cashControl,Clientes:customers,Compras:purchases,Pendências:tasks};
+const labels={Administração:'Administração',Dashboard:'Dashboard',Pedidos:'Pedidos',Produtos:'Produtos e estoque',Financeiro:'Financeiro',Caixa:'Caixa',Clientes:'Clientes',Compras:'Compras',Pendências:'Pendências'};
 function render() {
+  tab=routes.get(currentRoute());
+  view=tab?'painel':'cardapio';
   document.body.classList.toggle('is-cardapio',view==='cardapio');
   for (const link of document.querySelectorAll('[data-route]')) {
     if (link.hash===currentRoute()) link.setAttribute('aria-current','page');
@@ -275,12 +298,12 @@ function render() {
   }
   const pending = state.orders.filter(order=>order.status==='Aguardando pagamento').length;
   const badge = document.querySelector('#pending-count');
-  badge.hidden=!pending;
+  if (badge) {badge.hidden=!pending;
   badge.textContent=String(pending);
-  badge.setAttribute('aria-label',pending+' aguardando pagamento');
-  const exportButtons = `<div class="row export-bar"><button class="alt" data-export="pdf">Exportar PDF</button>${view==='painel' && tab==='Financeiro'?'<button data-export="xlsx">Exportar planilha (.xlsx)</button>':''}<span class="export-status" role="status"></span></div>`;
+  badge.setAttribute('aria-label',pending+' aguardando pagamento');}
+  const exportButtons = hosted && (tab==='Administração'||teamPage&&!canManage())?'':`<div class="row export-bar"><button class="alt" data-export="pdf">Exportar PDF</button>${view==='painel' && tab==='Financeiro'?'<button data-export="xlsx">Exportar planilha (.xlsx)</button>':''}<span class="export-status" role="status"></span></div>`;
   app.innerHTML = view==='cardapio' ? menu()+exportButtons :
-    `<section class="hero panel-heading"><div><p class="eyebrow">Painel da equipe · Demonstração</p><h1>${labels[tab]}</h1><p>Dados deste navegador</p></div>${exportButtons}</section>${sections[tab]()}`;
+    `<section class="hero panel-heading"><div><p class="eyebrow">Painel da equipe${hosted?'':' · Demonstração'}</p><h1>${labels[tab]}</h1><p>${hosted?escape(profile.name||'Equipe'):'Dados deste navegador'}</p></div>${exportButtons}</section>${sections[tab]()}`;
 }
 document.addEventListener('click',event=>{
   if (event.target.closest('[data-jump-order]')) {
@@ -312,6 +335,12 @@ document.addEventListener('click',event=>{
     if (task) task.done=!task.done;
     save();
   }
+  if (hosted && (data.next || data.cancel)) {
+    const id=Number(data.next||data.cancel);
+    const order=state.orders.find(item=>item.id===id);
+    if (order) onlineAction(data.next?'next':'cancel',{id,expected:order.status});
+    return;
+  }
   if (data.toggle || data.next || data.cancel) {
     state=read();
     const product=state.products.find(item=>item.id===Number(data.toggle));
@@ -328,12 +357,44 @@ app.addEventListener('input',event=>{
   if (event.target.name==='customerName') customerDraft.name=event.target.value;
   if (event.target.name==='phone') customerDraft.phone=event.target.value;
 });
-app.addEventListener('submit',event=>{
+app.addEventListener('submit',async event=>{
   event.preventDefault();
   const form=event.target;
   const fields=new FormData(form);
   const value=name=>String(fields.get(name)||'').trim();
+  if (form.id==='login') return;
   state=read();
+  if (hosted && form.id==='customer-order') {
+    if (requestInProgress || !state.cashOpen) return;
+    if (!receiptToken || !sessionStorage.getItem('cantina-pending-receipt')) {
+      receiptToken=Array.from(crypto.getRandomValues(new Uint8Array(24)),byte=>byte.toString(16).padStart(2,'0')).join('');
+    }
+    sessionStorage.setItem(receiptKey,receiptToken);
+    sessionStorage.setItem('cantina-pending-receipt',receiptToken);
+    const ok=await onlineAction('order',{name:value('customerName'),phone:value('phone'),token:receiptToken,items:selected().map(({id,qty})=>({id,qty}))});
+    if (ok) {cart={};sessionStorage.removeItem('cantina-pending-receipt');render();}
+    return;
+  }
+  if (hosted && form.dataset.pay) return onlineAction('pay',{id:Number(form.dataset.pay),method:value('method'),note:value('paymentNote')});
+  if (hosted && form.dataset.refund) return onlineAction('refund',{id:Number(form.dataset.refund),reason:value('reason'),restock:fields.has('restock')});
+  if (hosted && form.id==='counter') {
+    const items=state.products.map(({id})=>({id,qty:Number(value('qty-'+id))})).filter(item=>item.qty>0);
+    return onlineAction('counter',{items,method:value('method'),note:value('paymentNote')});
+  }
+  if (hosted && form.id==='team-access') {
+    if (await onlineAction('team',{email:value('email'),role:value('role')})) await refreshAdmin();
+    return;
+  }
+  if (hosted && form.id==='restore-backup') {
+    try {
+      const file=fields.get('file');
+      if (!file||file.size>1_750_000) throw new Error();
+      const backup=JSON.parse(await file.text());
+      if (backup.format!=='cantina-v1') throw new Error();
+      await restoreData(backup.data);
+    } catch {window.alert('Escolha um arquivo de backup válido da cantina.');}
+    return;
+  }
   if (form.id==='customer-order') {
     if (!state.cashOpen) return render();
     const digits=value('phone').replace(/\D/g,'');
@@ -398,15 +459,22 @@ app.addEventListener('submit',event=>{
   if (form.id==='task' && value('title')) {
     state.tasks.unshift({id:state.workNext++,title:value('title'),details:value('details'),done:false});
   }
+  if (form.id==='repasse' && hosted && canManage()) {
+    const day=value('day');
+    const amount=Math.round(Number(value('amount'))*100);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isSafeInteger(amount)||amount<=0) return;
+    state.repasses.unshift({day,amount,description:value('description'),recordedBy:profile.name});
+  }
   if (form.id==='open' && !state.cashOpen) {
     const businessDate=value('businessDate');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(businessDate)) return window.alert('Informe a data do caixa.');
     const eventName=value('event');
     if (!eventName) return window.alert('Informe o nome do culto ou evento.');
-    const operator=value('operator');
+    const operator=hosted?profile.name:value('operator');
     if (!operator) return window.alert('Informe quem está abrindo o caixa.');
     state.cashOpen=true;
     state.openedBy=operator;
+    if (hosted) state.openedById=profile.id;
     state.businessDate=businessDate;
     state.event=eventName;
     state.openingFloat=Math.round(Number(value('openingFloat'))*100);
@@ -415,12 +483,12 @@ app.addEventListener('submit',event=>{
   if (form.id==='expense' && state.cashOpen && value('description') && methods.includes(value('method'))) {
     state.expenses.push({description:value('description'),method:value('method'),recordedAt:new Date().toISOString(),amount:Math.round(Number(value('amount'))*100)});
   }
-  if (form.id==='close' && state.cashOpen && state.orders.every(order=>['Entregue','Cancelado'].includes(order.status))) {
-    const operator=value('operator');
+  if (form.id==='close' && state.cashOpen && state.orders.every(order=>['Entregue','Cancelado','Estornado'].includes(order.status))) {
+    const operator=hosted?profile.name:value('operator');
     if (!operator) return window.alert('Informe quem está fechando o caixa.');
-    state.closes.unshift({event:state.event,businessDate:state.businessDate,openedBy:state.openedBy,closedBy:operator,openedAt:state.openedAt,closedAt:new Date().toISOString(),openingFloat:state.openingFloat,
+    state.closes.unshift({event:state.event,businessDate:state.businessDate,openedBy:state.openedBy,openedById:state.openedById,closedBy:operator,closedById:hosted?profile.id:undefined,openedAt:state.openedAt,closedAt:new Date().toISOString(),openingFloat:state.openingFloat,
       countedCash:Math.round(Number(value('countedCash'))*100),orders:state.orders,expenses:state.expenses});
-    state.cashOpen=false;state.event='';state.openingFloat=0;delete state.openedAt;delete state.openedBy;delete state.businessDate;
+    state.cashOpen=false;state.event='';state.openingFloat=0;delete state.openedAt;delete state.openedBy;delete state.openedById;delete state.businessDate;
     state.orders=[];state.expenses=[];
   }
   save();
@@ -470,6 +538,7 @@ function showPage() {
   view=tab?'painel':'cardapio';
   setMenu(false,false);
   render();
+  if (hosted && tab==='Administração') refreshAdmin();
   const heading=app.querySelector('h1');
   heading.tabIndex=-1;
   heading.focus({preventScroll:true});
@@ -478,11 +547,12 @@ function showPage() {
 navigation.addEventListener('click',event=>{
   const link=event.target.closest('a');
   if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  if (link.hash===location.hash || link.hash===currentRoute() && !location.hash) {
+  if (link.hash && (link.hash===location.hash || link.hash===currentRoute() && !location.hash)) {
     event.preventDefault();
     showPage();
   }
 });
 window.addEventListener('hashchange',showPage);
-window.addEventListener('storage',event=>{if(event.key===key){state=read();render();}});
-render();
+window.addEventListener('storage',event=>{if(!hosted&&event.key===key){state=read();render();}});
+if (hosted) {beginOnline().then(()=>{if (canManage()&&tab==='Administração') refreshAdmin();});}
+else render();

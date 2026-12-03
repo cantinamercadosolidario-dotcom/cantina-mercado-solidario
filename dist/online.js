@@ -1,0 +1,182 @@
+const hosted = document.documentElement.hasAttribute('data-hosted');
+const teamPage = location.pathname.replace(/\/$/,'')==='/equipe';
+let serverState;
+let serverRevision;
+let profile={role:null};
+let requestInProgress=false;
+let teamRoles=[];
+let backupDates=[];
+const canManage=()=>profile.role==='owner'||profile.role==='gestao';
+const authKey='cantina-auth';
+let authToken=sessionStorage.getItem(authKey);
+const receiptKey='cantina-server-receipt';
+let receiptToken=sessionStorage.getItem(receiptKey);
+let activeReceipt;
+
+async function api(path,body) {
+  const headers=authToken&&teamPage?{Authorization:'Bearer '+authToken}:{};
+  const response=await fetch('/api/'+path,body===undefined?{cache:'no-store',headers}:{
+    method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)
+  });
+  const result=await response.json();
+  if (!response.ok) throw new Error(result.error||'Não foi possível comunicar com a cantina.');
+  return result;
+}
+function updateServerState(result) {
+  const changed=serverRevision!==result.revision || JSON.stringify(serverState)!==JSON.stringify(result.data);
+  serverState=result.data;
+  serverRevision=result.revision;
+  state=read();
+  return changed;
+}
+async function refreshOnline() {
+  if (!profile.role&&teamPage) return false;
+  const result=await api(teamPage?'staff':'menu');
+  let changed=updateServerState(result);
+  if (!teamPage && receiptToken) {
+    try {
+      const {order}=await api('receipt',{token:receiptToken});
+      changed ||= JSON.stringify(activeReceipt)!==JSON.stringify(order);
+      activeReceipt=order;
+    } catch {
+      // A pending request can be retried with the same key.
+    }
+  }
+  return changed;
+}
+async function onlineAction(path,body) {
+  if (requestInProgress) return false;
+  requestInProgress=true;
+  try {
+    const result=await api(path,body);
+    if (result.order) activeReceipt=result.order;
+    if (result.data) updateServerState(result);
+    else await refreshOnline();
+    return true;
+  } catch (error) {
+    window.alert(error.message);
+    try {await refreshOnline();} catch {}
+    return false;
+  } finally {
+    requestInProgress=false;
+    render();
+  }
+}
+async function beginOnline() {
+  const appHeader=document.querySelector('.mobile-header');
+  const nav=document.querySelector('#navigation');
+  if (teamPage) {
+    for (const link of nav.querySelectorAll('a[href="#cardapio"]')) {
+      link.href='/';
+      link.removeAttribute('data-route');
+    }
+  } else {
+    nav.innerHTML='<div class="sidebar-head"><a class="brand" href="/"><img src="/logo-mercado-transparente.png" alt="Cantina Mercado Solidário"></a></div><nav class="sidebar-nav"><a class="nav-item" href="/equipe">Acesso da equipe</a></nav>';
+    appHeader.innerHTML='<a class="brand" href="/"><img src="/logo-mercado-transparente.png" alt="Cantina Mercado Solidário"></a><a class="staff-access" href="/equipe">Acesso da equipe</a>';
+  }
+  try {
+    if (teamPage) {
+      profile=await api('session');
+      if (!profile.role) {
+        nav.hidden=true;
+        document.body.classList.add('customer-site');
+        appHeader.innerHTML='<a class="brand" href="/"><img src="/logo-mercado-transparente.png" alt="Cantina Mercado Solidário"></a>';
+        app.innerHTML=`<article class="card"><h1>Painel da equipe</h1>
+          <p>${profile.signedIn?'Sua conta ainda não está autorizada. Fale com a gestão da cantina.':'Entre com a conta autorizada pela gestão da cantina.'}</p>
+          <form id="login" class="order-form"><label>E-mail<input name="email" type="email" autocomplete="username" required></label>
+          <label>Senha<input name="password" type="password" autocomplete="current-password" required></label>
+          <button>Entrar</button><span role="status"></span></form></article>`;
+        return;
+      }
+      if (!canManage()) for (const link of nav.querySelectorAll('[data-route]')) {
+        link.hidden=link.hash!=='#pedidos';
+      }
+      nav.querySelector('.sidebar-footer').innerHTML='<button type="button" class="alt" data-sign-out>Sair da conta</button>';
+    } else document.body.classList.add('customer-site');
+    await refreshOnline();
+    render();
+    setInterval(async()=>{
+      if (requestInProgress||document.hidden||document.activeElement?.matches('input,select,textarea,button')) return;
+      try {if (await refreshOnline()) render();} catch {}
+    },teamPage?5000:9000);
+  } catch {
+    app.innerHTML='<p class="notice" role="alert">A cantina está temporariamente indisponível. Atualize a página para tentar novamente.</p>';
+  }
+}
+function counterForm() {
+  if (!hosted || !teamPage || !state.cashOpen) return '';
+  return `<details class="card"><summary>Nova venda no balcão</summary>
+    <form id="counter" class="order-form">
+      ${state.products.filter(product=>product.active&&available(product)>0).map(product=>`<label>${escape(product.name)} · ${money(product.price)}
+        <input type="number" name="qty-${product.id}" min="0" max="${Math.min(available(product),99)}" step="1" placeholder="0"></label>`).join('')}
+      <label>Forma de pagamento<select name="method" required><option value="">Selecione</option>${methods.map(method=>`<option>${method}</option>`).join('')}</select></label>
+      <label>Observação (opcional)<input name="paymentNote" maxlength="120"></label><button>Registrar venda paga</button>
+    </form></details>`;
+}
+function adminPanel() {
+  const last=localStorage.getItem('cantina-last-backup');
+  const due=!last||Date.now()-Number(last)>7*86400000;
+  return `<article class="card"><h2>Backups</h2>
+    <p>O banco guarda uma cópia antes da primeira alteração de cada dia. Baixe também uma cópia para guardar fora do app.</p>
+    ${due?'<p class="notice">Lembrete: baixe uma cópia nesta semana.</p>':''}
+    <a class="contact-link" href="/api/backup" data-download-backup>Baixar backup completo</a>
+    ${backupDates.map(item=>`<p><a href="/api/backup?day=${encodeURIComponent(item.day)}" data-download-backup>Cópia · ${escape(item.day)}</a></p>`).join('')}
+    <form id="restore-backup"><label>Restaurar cópia JSON<input name="file" type="file" accept=".json,application/json" required></label><button>Restaurar cópia</button></form>
+    ${localStorage.getItem(key)?'<p>Há dados da demo neste navegador.</p><button type="button" data-import-demo>Importar dados da demo</button>':''}</article>
+    ${profile.role==='owner'?`<article class="card"><h2>Acessos da equipe</h2><p>Cadastre a conta em Supabase Authentication e autorize o mesmo e-mail aqui.</p>
+    <form id="team-access"><label>E-mail<input name="email" type="email" maxlength="254" required></label><label>Perfil<select name="role"><option value="voluntario">Voluntário</option><option value="gestao">Gestão</option><option value="remove">Remover acesso</option></select></label><button>Salvar acesso</button></form>
+    ${teamRoles.map(person=>`<p>${escape(person.email)} · ${person.role==='gestao'?'Gestão':'Voluntário'}</p>`).join('')}</article>`:''}`;
+}
+async function refreshAdmin() {
+  try {
+    ({backups:backupDates}=await api('backups'));
+    if (profile.role==='owner') ({roles:teamRoles}=await api('team'));
+  } catch (error) {window.alert(error.message);}
+  if (tab==='Administração') render();
+}
+async function restoreData(data) {
+  if (!data || !window.confirm('Substituir os dados atuais por esta cópia? O caixa precisa estar fechado.')) return;
+  await onlineAction('state',{data:normalize(data),revision:serverRevision,restore:true});
+  await refreshAdmin();
+}
+if (hosted) {
+  document.addEventListener('submit',async event=>{
+    const form=event.target;
+    if (form.id!=='login') return;
+    event.preventDefault();
+    const fields=new FormData(form);
+    const status=form.querySelector('[role="status"]');
+    const button=form.querySelector('button');
+    button.disabled=true;
+    try {
+      const {token}=await api('login',{email:fields.get('email'),password:fields.get('password')});
+      authToken=token;
+      sessionStorage.setItem(authKey,token);
+      location.reload();
+    } catch (error) {status.textContent=error.message;button.disabled=false;}
+  });
+  document.addEventListener('click',async event=>{
+    if (event.target.closest('[data-sign-out]')) {
+      sessionStorage.removeItem(authKey);
+      location.assign('/equipe');
+      return;
+    }
+    const backup=event.target.closest('[data-download-backup]');
+    if (backup) {
+      event.preventDefault();
+      try {
+        const result=await api(backup.getAttribute('href').slice(5));
+        const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));
+        const link=document.createElement('a');
+        link.href=url;link.download='cantina-backup-'+new Date().toISOString().slice(0,10)+'.json';link.click();
+        setTimeout(()=>URL.revokeObjectURL(url),1000);
+        localStorage.setItem('cantina-last-backup',String(Date.now()));
+        render();
+      } catch (error) {window.alert(error.message);}
+    }
+    if (event.target.closest('[data-import-demo]')) {
+      try {await restoreData(JSON.parse(localStorage.getItem(key)));}
+      catch {window.alert('Não foi possível abrir os dados da demo.');}
+    }
+  });
+}
