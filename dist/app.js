@@ -182,7 +182,8 @@ function closeHistory() {
   }
   return `<h2>Fechamentos por dia</h2>${groups.size ? [...groups].map(([day,closes])=>`
     <section class="card cash-section">
-      <div class="row spread"><h3>${dayLabel(day)}</h3><button class="alt" data-export="pdf" data-cash-day="${day}">Gerar PDF do fluxo do dia</button><span class="export-status" role="status"></span></div>
+      <h3>${dayLabel(day)}</h3><div class="row report-fields"><label>Responsável pela emissão<input data-report-issuer maxlength="80" autocomplete="name" required></label>
+      <button type="button" class="alt" data-export="pdf" data-cash-day="${day}">Gerar PDF diário</button><span class="export-status" role="status"></span></div>
       ${totals(closes.flatMap(close=>close.orders),closes.flatMap(close=>close.expenses))}
       ${closes.map(close=>`<p><strong>${escape(close.event)}</strong></p>${cashReconciliation(close)}`).join('')}
     </section>`).join('') : '<p>Nenhum caixa fechado.</p>'}`;
@@ -196,12 +197,14 @@ function cashControl() {
   const inProgress=state.orders.some(order=>!['Entregue','Cancelado'].includes(order.status));
   const control=state.cashOpen ? `<article class="card"><h2>Caixa aberto · ${escape(state.event)}</h2>
     ${totals(state.orders,state.expenses)}${cashReconciliation(state)}
-    <form id="close"><label>Dinheiro contado (R$)<input name="countedCash" type="number" min="0" step=".01" max="999999" required></label>
+    ${state.openedBy?`<p>Aberto por ${escape(state.openedBy)} · ${dateLabel(state.openedAt)}</p>`:''}
+    <form id="close"><label>Responsável pelo fechamento<input name="operator" maxlength="80" autocomplete="name" required></label><label>Dinheiro contado (R$)<input name="countedCash" type="number" min="0" step=".01" max="999999" required></label>
       <button ${inProgress?'disabled':''}>Fechar caixa</button>
       ${inProgress?'<small>Entregue ou cancele os pedidos em aberto antes de fechar.</small>':''}</form></article>`
     : `<article class="card"><h2>Caixa fechado</h2>
       <form id="open"><label>Data<input name="businessDate" type="date" value="${cashDay.format(new Date())}" required></label>
       <label>Nome do culto ou evento<input name="event" maxlength="80" placeholder="Ex.: Culto da manhã" required></label>
+      <label>Responsável pela abertura<input name="operator" maxlength="80" autocomplete="name" required></label>
       <label>Fundo de troco (R$)<input name="openingFloat" type="number" min="0" step=".01" max="999999" required value="0"></label><button>Abrir caixa</button></form></article>`;
   return `${control}<article class="card"><h2>QR code do cardápio</h2>
     <p>Escaneie ou abra o link do cardápio. Nesta demo, o acesso é privado e os pedidos ficam neste navegador.</p>
@@ -214,7 +217,11 @@ function cashControl() {
 }
 function cash() {
   const pending=state.orders.filter(order=>order.status==='Aguardando pagamento').length;
-  return `${state.cashOpen?`<article class="card"><h2>${escape(state.event)}</h2>${totals(state.orders,state.expenses)}<p>${pending} pedido(s) aguardando pagamento</p></article>
+  return `<article class="card"><h2>Relatório mensal</h2><p class="muted">Inclui os caixas fechados no mês selecionado.</p>
+    <div class="row report-fields"><label>Mês<input data-report-month type="month" value="${cashDay.format(new Date()).slice(0,7)}" required></label>
+    <label>Responsável pela emissão<input data-report-issuer maxlength="80" autocomplete="name" required></label>
+    <button type="button" class="alt" data-export="pdf" data-cash-month>Gerar PDF mensal</button><span class="export-status" role="status"></span></div></article>
+    ${state.cashOpen?`<article class="card"><h2>${escape(state.event)}</h2>${totals(state.orders,state.expenses)}<p>${pending} pedido(s) aguardando pagamento</p></article>
     <article class="card"><h2>Entradas do evento</h2>${state.orders.filter(order=>order.method).map(order=>`<p class="row spread"><span>Pedido ${number(order)} · ${paymentLabel(order.method)}</span><strong>${money(subtotal(order.items))}</strong></p>`).join('') || '<p>Nenhum pagamento confirmado.</p>'}</article>
     <article class="card"><h2>Rentabilidade por produto</h2>${productReport(state.orders,state.expenses)}</article>
     <h2>Despesas adicionais</h2><p class="muted">Registre despesas que ainda não estão no custo unitário dos produtos.</p>
@@ -385,7 +392,10 @@ app.addEventListener('submit',event=>{
     if (!/^\d{4}-\d{2}-\d{2}$/.test(businessDate)) return window.alert('Informe a data do caixa.');
     const eventName=value('event');
     if (!eventName) return window.alert('Informe o nome do culto ou evento.');
+    const operator=value('operator');
+    if (!operator) return window.alert('Informe quem está abrindo o caixa.');
     state.cashOpen=true;
+    state.openedBy=operator;
     state.businessDate=businessDate;
     state.event=eventName;
     state.openingFloat=Math.round(Number(value('openingFloat'))*100);
@@ -395,9 +405,11 @@ app.addEventListener('submit',event=>{
     state.expenses.push({description:value('description'),method:value('method'),recordedAt:new Date().toISOString(),amount:Math.round(Number(value('amount'))*100)});
   }
   if (form.id==='close' && state.cashOpen && state.orders.every(order=>['Entregue','Cancelado'].includes(order.status))) {
-    state.closes.unshift({event:state.event,businessDate:state.businessDate,openedAt:state.openedAt,closedAt:new Date().toISOString(),openingFloat:state.openingFloat,
+    const operator=value('operator');
+    if (!operator) return window.alert('Informe quem está fechando o caixa.');
+    state.closes.unshift({event:state.event,businessDate:state.businessDate,openedBy:state.openedBy,closedBy:operator,openedAt:state.openedAt,closedAt:new Date().toISOString(),openingFloat:state.openingFloat,
       countedCash:Math.round(Number(value('countedCash'))*100),orders:state.orders,expenses:state.expenses});
-    state.cashOpen=false;state.event='';state.openingFloat=0;delete state.openedAt;delete state.businessDate;
+    state.cashOpen=false;state.event='';state.openingFloat=0;delete state.openedAt;delete state.openedBy;delete state.businessDate;
     state.orders=[];state.expenses=[];
   }
   save();

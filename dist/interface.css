@@ -77,3 +77,6 @@ tbody tr:last-child td,tbody tr:last-child th{border-bottom:0}
 .menu-address input{max-width:none;width:100%}
 #qr-action-status:empty{display:none}
 #qr-action-status{margin:8px 0 0}
+.report-fields{align-items:end;margin:0 0 14px}
+.report-fields [data-report-issuer]{max-width:none;width:min(100%,230px)}
+.report-fields .export-status:not(:empty){flex-basis:100%;color:#625333}

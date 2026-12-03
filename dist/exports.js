@@ -14,9 +14,11 @@ function profitTable(name,r) {
   return {name,columns:[column('Produto'),column('Unidades'),...monetaryColumns(['Receita','Custo médio/un.','Custo total','Lucro bruto']),column('Margem',{percent:true})],
     rows:r.products.map(item=>[item.name,item.qty,item.revenue,item.missing?null:item.cost/item.qty,item.missing?null:item.cost,item.missing?null:item.revenue-item.cost,item.missing?null:(item.revenue-item.cost)/item.revenue])};
 }
-function financeReport(day) {
+function financeReport({day,month,issuer}={}) {
   const daily=day!==undefined;
-  const events=daily ? state.closes.filter(close=>closedDay(close)===day) : [...(state.cashOpen?[state]:[]),...state.closes];
+  const monthly=month!==undefined;
+  const events=daily ? state.closes.filter(close=>closedDay(close)===day) :
+    monthly ? state.closes.filter(close=>closedDay(close).slice(0,7)===month) : [...(state.cashOpen?[state]:[]),...state.closes];
   const allOrders=events.flatMap(event=>event.orders);
   const allExpenses=events.flatMap(event=>event.expenses);
   const movements=[];
@@ -30,8 +32,11 @@ function financeReport(day) {
     }
   }
   const profitability=events.map(event=>profitTable(event.event,report(event.orders,event.expenses)));
-  return {title:daily?'Fluxo do dia · '+dayLabel(day):'Financeiro',slug:daily?'fluxo-'+(day||'sem-data'):'financeiro',wide:true,tables:[
-    {name:'Resumo do caixa',columns:cashSummaryColumns,rows:[cashSummaryRow(daily?'Total do dia':'Todos os eventos',report(allOrders,allExpenses)),...events.map(event=>cashSummaryRow(event.event,report(event.orders,event.expenses)))]},
+  return {title:daily?'Fluxo do dia · '+dayLabel(day):monthly?'Relatório mensal · '+month.split('-').reverse().join('/'):'Financeiro',
+    slug:daily?'fluxo-'+(day||'sem-data'):monthly?'financeiro-'+month:'financeiro',issuer,wide:true,tables:[
+    {name:'Abertura e fechamento',columns:[column('Data'),column('Culto ou evento'),column('Aberto por'),column('Abertura'),column('Fechado por'),column('Fechamento')],
+      rows:events.map(event=>[dayLabel(closedDay(event)),event.event,event.openedBy||'Sem registro',dateLabel(event.openedAt),event.closedBy||'Sem registro',dateLabel(event.closedAt)])},
+    {name:'Resumo do caixa',columns:cashSummaryColumns,rows:[cashSummaryRow(daily?'Total do dia':monthly?'Total do mês':'Todos os eventos',report(allOrders,allExpenses)),...events.map(event=>cashSummaryRow(event.event,report(event.orders,event.expenses)))]},
     {name:'Conferência de dinheiro',columns:[column('Evento'),...monetaryColumns(['Fundo de troco','Dinheiro esperado','Dinheiro contado','Diferença'])],
       rows:events.filter(event=>event.openingFloat!=null).map(event=>[event.event,event.openingFloat,expectedCash(event),event.countedCash,event.countedCash==null?null:event.countedCash-expectedCash(event)])},
     {name:'Fluxo de caixa',columns:[column('Evento'),column('Data e hora'),column('Tipo'),column('Pedido'),column('Pagamento'),...monetaryColumns(['Entradas','Saídas']),column('Descrição')],rows:movements},
@@ -126,7 +131,8 @@ function savePdf(model,logo) {
     doc.setFont('helvetica','bold').setFontSize(15).setTextColor(255);
     doc.text(model.title,margin+56,12);
     doc.setFont('helvetica','normal').setFontSize(8);
-    doc.text('Cantina Mercado Solidário · '+dateLabel(new Date()),margin+56,19);
+    doc.text('Cantina Mercado Solidário · Emissão: '+dateLabel(new Date()),margin+56,18);
+    if (model.issuer) doc.text('Emitido por: '+model.issuer,margin+56,23,{maxWidth:width-margin*2-56});
     doc.setTextColor(75);
     doc.text(`${page} / ${pages}`,width-margin,height-8,{align:'right'});
   }
@@ -167,12 +173,26 @@ async function saveWorkbook(model) {
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 async function downloadReport(button) {
-  const status=button.parentElement.querySelector('[role="status"]');
+  const fields=button.parentElement;
+  const status=fields.querySelector('[role="status"]');
+  const issuer=fields.querySelector('[data-report-issuer]')?.value.trim();
+  const month=fields.querySelector('[data-report-month]')?.value;
+  const daily='cashDay' in button.dataset;
+  const monthly='cashMonth' in button.dataset;
+  if ((daily || monthly) && !issuer) {
+    status.textContent='Informe quem está emitindo o relatório.';
+    fields.querySelector('[data-report-issuer]').focus();
+    return;
+  }
+  if (monthly && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+    status.textContent='Selecione o mês do relatório.';
+    return;
+  }
   button.disabled=true;
   status.textContent='Gerando arquivo…';
   try {
     state=read();
-    const model='cashDay' in button.dataset ? financeReport(button.dataset.cashDay) : pageReport();
+    const model=daily || monthly ? financeReport({day:button.dataset.cashDay,month,issuer}) : pageReport();
     if (button.dataset.export==='xlsx') {
       await loadExportLibrary('exceljs');
       await saveWorkbook(model);
