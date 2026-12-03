@@ -64,16 +64,16 @@ function selected() {
 function menu() {
   const items = selected();
   const order = [state,...state.closes].flatMap(event=>event.orders).find(item=>item.id===latest);
-  return `<section class="hero"><p class="eyebrow">${state.cashOpen?'Cantina aberta':'Cantina fechada'} · Demonstração</p><h1>O que vamos pedir?</h1><p>Escolha no cardápio e pague no balcão com a senha do pedido.</p></section>
+  return `<section class="hero menu-hero"><p class="eyebrow">${state.cashOpen?'Cantina aberta':'Cantina fechada'} · Demonstração</p><h1>O que vamos pedir?</h1><p>Escolha no cardápio e pague no balcão com a senha do pedido.</p></section>
   <section class="card mission-note" aria-label="Nossa missão">
     <p><strong>Essa cantina apoia o Mercado Solidário no cuidado com famílias da nossa comunidade.</strong></p>
     <blockquote>“Façamos bem a todos.” <span>Gálatas 6:10</span></blockquote>
   </section>
-  <div class="grid"><section><h2>Cardápio</h2><div class="cards">${state.products.map(product => `<article class="card">
+  <div class="grid menu-layout"><section><h2>Cardápio</h2><div class="cards">${state.products.map(product => `<article class="card product-card">
     <div class="symbol" aria-hidden="true">${({Salgados:'🥐',Doces:'🍰',Bebidas:'🥤'})[product.category] || '🍴'}</div>
     <small class="muted">${escape(product.category)}</small><h3>${escape(product.name)}</h3>
     <div class="row spread"><span class="money">${money(product.price)}</span><button data-add="${product.id}" ${state.cashOpen && product.active && available(product)>(cart[product.id]||0)?'':'disabled'} aria-label="${product.active && available(product)?'Adicionar ':'Esgotado: '}${escape(product.name)}">${product.active && available(product)?'Adicionar':'Esgotado'}</button></div>
-  </article>`).join('')}</div></section><aside class="card"><h2>Seu pedido</h2>
+  </article>`).join('')}</div></section><aside class="card order-summary" id="seu-pedido"><h2>Seu pedido</h2>
   ${order ? `<div class="notice" role="status"><strong>${number(order)}</strong> · ${order.status}<br>${order.status==='Aguardando pagamento'?'Informe a senha no balcão.':''}</div>
   ${order.status!=='Cancelado'?'<blockquote class="order-verse">“Todas as vossas coisas sejam feitas com amor.” <span>1 Coríntios 16:14</span></blockquote>':''}` : ''}
   ${items.map(item => `<p class="row spread"><span>${item.qty} × ${escape(item.name)}</span><button class="alt" data-remove="${item.id}" aria-label="Remover uma unidade de ${escape(item.name)}">−</button></p>`).join('') || '<p class="muted">Adicione itens do cardápio.</p>'}
@@ -82,11 +82,12 @@ function menu() {
     <label>Seu nome<input name="customerName" autocomplete="name" required maxlength="80" value="${escape(customerDraft.name)}"></label>
     <label>Telefone com DDD<input name="phone" type="tel" autocomplete="tel" required maxlength="24" value="${escape(customerDraft.phone)}"></label>
     <small class="muted">A cantina guarda seu nome e telefone na lista de clientes para poder falar com você. Na demonstração, use dados fictícios.</small>
-    <button>Enviar pedido</button></form>` : !state.cashOpen ? '<p class="notice">A cantina recebe pedidos quando o caixa está aberto.</p>' : ''}</aside></div>`;
+    <button>Enviar pedido</button></form>` : !state.cashOpen ? '<p class="notice">A cantina recebe pedidos quando o caixa está aberto.</p>' : ''}</aside></div>
+  ${items.length && state.cashOpen ? `<div class="mobile-order-bar"><span>${items.reduce((sum,item)=>sum+item.qty,0)} item(ns) <strong>${money(subtotal(items))}</strong></span><a href="#cardapio" data-jump-order>Ver pedido</a></div>` : ''}`;
 }
 function queue() {
-  return state.orders.slice().reverse().map(order => `<article class="card">
-    <div class="row spread"><h3>${number(order)} · ${order.status}</h3><strong>${money(subtotal(order.items))}</strong></div>
+  return state.orders.slice().reverse().map(order => `<article class="card queue-card">
+    <div class="row spread"><h3 class="order-id">${number(order)} <span class="order-status ${order.method?'is-paid':''}">${order.status}</span></h3><strong>${money(subtotal(order.items))}</strong></div>
     <p>${order.items.map(item => `${item.qty} × ${escape(item.name)}`).join(' · ')}</p>
     ${order.customerName ? `<p>Cliente: ${escape(order.customerName)}</p>` : ''}
     ${order.method ? `<p class="muted">Pago com ${paymentLabel(order.method)}</p>` : ''}
@@ -248,6 +249,7 @@ function tasks() {
 const sections={Dashboard:dashboard,Pedidos:queue,Produtos:products,Financeiro:cash,Caixa:cashControl,Clientes:customers,Compras:purchases,Pendências:tasks};
 const labels={Dashboard:'Dashboard',Pedidos:'Pedidos',Produtos:'Produtos e estoque',Financeiro:'Financeiro',Caixa:'Caixa',Clientes:'Clientes',Compras:'Compras',Pendências:'Pendências'};
 function render() {
+  document.body.classList.toggle('is-cardapio',view==='cardapio');
   for (const link of document.querySelectorAll('[data-route]')) {
     if (link.hash===currentRoute()) link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
@@ -261,6 +263,12 @@ function render() {
   app.innerHTML = exportButtons + (view==='cardapio' ? menu() : `<section class="hero"><p class="eyebrow">Painel da equipe · Demonstração</p><h1>${labels[tab]}</h1><p>Dados deste navegador</p></section>${sections[tab]()}`);
 }
 document.addEventListener('click',event=>{
+  if (event.target.closest('[data-jump-order]')) {
+    event.preventDefault();
+    document.querySelector('#seu-pedido')?.scrollIntoView({block:'start'});
+    document.querySelector('#seu-pedido input')?.focus({preventScroll:true});
+    return;
+  }
   const button = event.target.closest('button');
   if (!button) return;
   const data = button.dataset;

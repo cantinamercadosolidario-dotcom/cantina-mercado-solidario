@@ -1,0 +1,32 @@
+:root{--paper:#fffefa;--ink:#22211d;--subtle:#ece6da;--gold:#ffca36}
+main{max-width:1180px}
+.hero{border:0;border-radius:18px;background:#22211e;padding:clamp(24px,4vw,44px)}
+.hero h1{max-width:19ch}
+.hero p:last-child{margin-bottom:0;color:#e5e0d6}
+.menu-hero{background:#fff3ce;color:var(--ink);border:1px solid #ecdbae}
+.menu-hero .eyebrow{color:#5e4813}
+.menu-hero p:last-child{color:#523f20}
+.is-cardapio .mission-note{background:var(--paper)}
+.product-card{display:flex;flex-direction:column;min-height:190px;margin:0;border-color:var(--subtle)}
+.product-card .row{margin-top:auto;padding-top:6px}
+.product-card small{margin-bottom:4px}
+.product-card .symbol{background:#fff4d7}
+.menu-layout{grid-template-columns:minmax(0,1fr) minmax(250px,320px)}
+.menu-layout .cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))}
+.order-summary{position:sticky;top:18px;border-color:#e7d9b5;background:var(--paper);scroll-margin-top:12px}
+.order-summary h2{border-bottom:1px solid var(--subtle);padding-bottom:10px}
+.queue-card{border-color:var(--subtle)}
+.order-id{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:1.5rem;margin-bottom:8px}
+.order-status{font-size:.875rem;font-weight:650;background:#fff0c9;color:#5f450e;border-radius:999px;padding:5px 10px}
+.order-status.is-paid{background:#e7f0e4;color:#294927}
+.metrics .card{background:var(--paper);border-color:var(--subtle);border-top:3px solid #e7bd55;font-size:.9rem;color:#5d574a}
+.metrics .card strong{font-size:clamp(1.2rem,2.1vw,1.55rem);color:var(--ink);font-variant-numeric:tabular-nums}
+.mobile-order-bar{display:none}
+@media(max-width:700px){
+  .menu-layout{grid-template-columns:minmax(0,1fr)}
+  .order-summary{position:static}
+  .mobile-order-bar{position:sticky;bottom:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px -14px -14px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#24211b;color:white}
+  .mobile-order-bar strong{display:block}
+  .mobile-order-bar a{display:inline-block;padding:11px 13px;border-radius:9px;background:var(--gold);color:#211d15;text-decoration:none;font-weight:750}
+  .order-summary{scroll-margin-bottom:78px}
+}

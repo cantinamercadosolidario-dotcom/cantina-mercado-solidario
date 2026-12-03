@@ -13,8 +13,21 @@ body{font-family:Inter,system-ui,sans-serif}h1{font:800 clamp(2.4rem,6vw,4.6rem)
 .order-verse{margin-bottom:12px}
 .app-footer{justify-content:space-between;flex-wrap:wrap}
 .footer-brand{display:flex;align-items:center;gap:14px}
+
+.launch-mark{display:none}
+@media(prefers-reduced-motion:no-preference){
+  .launch-mark{position:fixed;inset:0;z-index:20;display:grid;place-items:center;pointer-events:none;overflow:hidden;background:#191918;animation:launch-exit .85s ease both}
+  .launch-mark div{width:min(64vw,260px);animation:launch-rise .65s cubic-bezier(.2,.75,.3,1) both}
+  .launch-mark img{display:block;width:100%;mix-blend-mode:screen}
+  .launch-mark div::after{content:"";display:block;width:46%;height:3px;margin:14px auto 0;border-radius:8px;background:#ffca36;animation:launch-line .5s .1s ease-out both}
+  @keyframes launch-rise{from{opacity:0;transform:translateY(10px) scale(.92)}to{opacity:1;transform:translateY(0) scale(1)}}
+  @keyframes launch-line{from{opacity:0;transform:scaleX(.2)}to{opacity:1;transform:scaleX(1)}}
+  @keyframes launch-exit{0%,67%{opacity:1;visibility:visible}99%{visibility:visible}100%{opacity:0;visibility:hidden}}
+}
 </style>
 <link rel="stylesheet" href="navigation.css">
+<link rel="stylesheet" href="interface.css">
+<div class="launch-mark" aria-hidden="true"><div><img src="logo-mercado.png" alt="" fetchpriority="high"></div></div>
 <header class="mobile-header" id="mobile-header">
   <button type="button" class="menu-toggle" id="menu-toggle" aria-controls="navigation" aria-expanded="false">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
