@@ -163,7 +163,7 @@ function dashboard() {
 }
 const cashDay = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});
 const dayLabel = day => day ? day.split('-').reverse().join('/') : 'Sem data registrada';
-const closedDay = close => close.closedAt ? cashDay.format(new Date(close.closedAt)) : '';
+const closedDay = close => close.businessDate || (close.closedAt ? cashDay.format(new Date(close.closedAt)) : '');
 const expectedCash = event => (event.openingFloat ?? 0) + report(event.orders,event.expenses).methodsTotal.Dinheiro
   - event.expenses.filter(expense=>expense.method==='Dinheiro').reduce((sum,expense)=>sum+expense.amount,0);
 function cashReconciliation(event) {
@@ -198,7 +198,8 @@ function cashControl() {
       <button ${inProgress?'disabled':''}>Fechar caixa</button>
       ${inProgress?'<small>Entregue ou cancele os pedidos em aberto antes de fechar.</small>':''}</form></article>`
     : `<article class="card"><h2>Caixa fechado</h2>
-      <form id="open"><label>Nome do evento<input name="event" maxlength="80" required></label>
+      <form id="open"><label>Data<input name="businessDate" type="date" value="${cashDay.format(new Date())}" required></label>
+      <label>Nome do culto ou evento<input name="event" maxlength="80" placeholder="Ex.: Culto da manhã" required></label>
       <label>Fundo de troco (R$)<input name="openingFloat" type="number" min="0" step=".01" max="999999" required value="0"></label><button>Abrir caixa</button></form></article>`;
   return `${control}<article class="card"><h2>QR code do cardápio</h2>
     <p>Escaneie ou abra o link do cardápio. Nesta demo, o acesso é privado e os pedidos ficam neste navegador.</p>
@@ -363,9 +364,14 @@ app.addEventListener('submit',event=>{
   if (form.id==='task' && value('title')) {
     state.tasks.unshift({id:state.workNext++,title:value('title'),details:value('details'),done:false});
   }
-  if (form.id==='open' && !state.cashOpen && value('event')) {
+  if (form.id==='open' && !state.cashOpen) {
+    const businessDate=value('businessDate');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(businessDate)) return window.alert('Informe a data do caixa.');
+    const eventName=value('event');
+    if (!eventName) return window.alert('Informe o nome do culto ou evento.');
     state.cashOpen=true;
-    state.event=value('event');
+    state.businessDate=businessDate;
+    state.event=eventName;
     state.openingFloat=Math.round(Number(value('openingFloat'))*100);
     state.openedAt=new Date().toISOString();
   }
@@ -373,9 +379,9 @@ app.addEventListener('submit',event=>{
     state.expenses.push({description:value('description'),method:value('method'),recordedAt:new Date().toISOString(),amount:Math.round(Number(value('amount'))*100)});
   }
   if (form.id==='close' && state.cashOpen && state.orders.every(order=>['Entregue','Cancelado'].includes(order.status))) {
-    state.closes.unshift({event:state.event,openedAt:state.openedAt,closedAt:new Date().toISOString(),openingFloat:state.openingFloat,
+    state.closes.unshift({event:state.event,businessDate:state.businessDate,openedAt:state.openedAt,closedAt:new Date().toISOString(),openingFloat:state.openingFloat,
       countedCash:Math.round(Number(value('countedCash'))*100),orders:state.orders,expenses:state.expenses});
-    state.cashOpen=false;state.event='';state.openingFloat=0;delete state.openedAt;
+    state.cashOpen=false;state.event='';state.openingFloat=0;delete state.openedAt;delete state.businessDate;
     state.orders=[];state.expenses=[];
   }
   save();
