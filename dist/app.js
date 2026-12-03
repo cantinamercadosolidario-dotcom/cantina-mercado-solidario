@@ -14,7 +14,10 @@ let cart = {};
 let latest;
 let tab = 'Pedidos';
 let view = location.hash === '#painel' ? 'painel' : 'cardapio';
-const methods = ['Pix','Dinheiro','Cartão'];
+const methods = ['Pix','Dinheiro','Cartão de crédito','Cartão de débito'];
+const legacyCard = 'Cartão';
+const paymentLabel = method => method===legacyCard ? 'Cartão sem modalidade' : method;
+const reportMethods = [...methods,legacyCard];
 const currency = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const money = cents => currency.format(cents/100);
 const number = order => '#' + String(order.id).padStart(3,'0');
@@ -59,7 +62,7 @@ function queue() {
   return state.orders.slice().reverse().map(order => `<article class="card">
     <div class="row spread"><h3>${number(order)} · ${order.status}</h3><strong>${money(subtotal(order.items))}</strong></div>
     <p>${order.items.map(item => `${item.qty} × ${escape(item.name)}`).join(' · ')}</p>
-    ${order.method ? `<p class="muted">Pago com ${order.method}</p>` : ''}
+    ${order.method ? `<p class="muted">Pago com ${paymentLabel(order.method)}</p>` : ''}
     ${order.status==='Aguardando pagamento' ? `<form data-pay="${order.id}"><select name="method" aria-label="Forma de pagamento">${methods.map(method => `<option>${method}</option>`).join('')}</select><button>Confirmar pagamento</button><button class="alt" type="button" data-cancel="${order.id}">Cancelar pedido</button></form>` : ''}
     ${['Em preparo','Pronto'].includes(order.status) ? `<button data-next="${order.id}">${order.status==='Pronto'?'Marcar como entregue':'Marcar como pronto'}</button>` : ''}
   </article>`).join('') || '<p class="card">Os pedidos enviados aparecem aqui.</p>';
@@ -82,7 +85,7 @@ function products() {
 function report(orders,expenses) {
   const paid=orders.filter(order=>order.method);
   const rows=new Map();
-  const methodsTotal=Object.fromEntries(methods.map(method=>[method,0]));
+  const methodsTotal=Object.fromEntries(reportMethods.map(method=>[method,0]));
   for (const order of paid) {
     methodsTotal[order.method]+=subtotal(order.items);
     for (const item of order.items) {
@@ -108,7 +111,7 @@ function totals(orders,expenses) {
   return `<div class="metrics">${metric('Faturamento',money(r.sales))}${metric('Despesas adicionais',money(r.spent))}
   ${metric('Custo dos itens vendidos',knownMoney(r.cost,r.missing))}
   ${metric('Resultado após despesas',knownMoney(r.gross-r.spent,r.missing))}</div>
-  <p>${methods.map(method=>method+' '+money(r.methodsTotal[method])).join(' · ')}</p>`;
+  <p>${reportMethods.filter(method=>method!==legacyCard || r.methodsTotal[method]).map(method=>paymentLabel(method)+' '+money(r.methodsTotal[method])).join(' · ')}</p>`;
 }
 function productReport(orders,expenses) {
   const r=report(orders,expenses);
@@ -131,25 +134,10 @@ function dashboard() {
   <article class="card"><h2>Estoque baixo</h2>${low.length?low.map(product=>`<p>${escape(product.name)} · ${available(product)} disponíveis</p>`).join(''):'<p>Nenhum produto à venda com 5 unidades ou menos.</p>'}</article>
   <article class="card"><h2>Produtos mais vendidos</h2>${productReport(all.flatMap(event=>event.orders),[])}</article>`;
 }
-function exportFinance() {
-  const cells = value => '"' + String(value ?? '').replace(/^[=+@-]/,match=>"'"+match).replaceAll('"','""') + '"';
-  const rows=[['Evento','Tipo','Referência','Descrição','Forma de pagamento','Unidades','Receita (R$)','Custo (R$)','Despesa (R$)']];
-  const decimal=cents=>cents==null?'':(cents/100).toFixed(2).replace('.',',');
-  for (const event of [state,...state.closes]) {
-    for (const order of event.orders.filter(item=>item.method)) {
-      for (const item of order.items) rows.push([event.event,'Venda',number(order),item.name,order.method,item.qty,decimal(item.price*item.qty),decimal(item.cost==null?null:item.cost*item.qty),'']);
-    }
-    for (const expense of event.expenses) rows.push([event.event,'Despesa','',expense.description,'','','','',decimal(expense.amount)]);
-  }
-  const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(row=>row.map(cells).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
-  const link=document.createElement('a');
-  link.href=url;link.download='financeiro-cantina.csv';link.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
 function cash() {
   const pending = state.orders.filter(order => order.status==='Aguardando pagamento').length;
-  return `<article class="card"><div class="row spread"><h2>${escape(state.event)}</h2><button class="alt" data-export>Exportar CSV</button></div>${totals(state.orders,state.expenses)}<p>${pending} pedido(s) aguardando pagamento</p></article>
-    <article class="card"><h2>Entradas do evento</h2>${state.orders.filter(order=>order.method).map(order=>`<p class="row spread"><span>Pedido ${number(order)} · ${order.method}</span><strong>${money(subtotal(order.items))}</strong></p>`).join('') || '<p>Nenhum pagamento confirmado.</p>'}</article>
+  return `<article class="card"><div class="row spread"><h2>${escape(state.event)}</h2></div>${totals(state.orders,state.expenses)}<p>${pending} pedido(s) aguardando pagamento</p></article>
+    <article class="card"><h2>Entradas do evento</h2>${state.orders.filter(order=>order.method).map(order=>`<p class="row spread"><span>Pedido ${number(order)} · ${paymentLabel(order.method)}</span><strong>${money(subtotal(order.items))}</strong></p>`).join('') || '<p>Nenhum pagamento confirmado.</p>'}</article>
     <article class="card"><h2>Rentabilidade por produto</h2>${productReport(state.orders,state.expenses)}</article><h2>Despesas adicionais</h2><p class="muted">Registre despesas que ainda não estão no custo unitário dos produtos.</p><form class="card" id="expense"><input name="description" placeholder="Descrição da despesa" aria-label="Descrição da despesa" maxlength="100" required><input name="amount" placeholder="Valor em R$" aria-label="Valor da despesa em reais" type="number" min=".01" max="9999" step=".01" required><button>Registrar despesa</button></form>
     ${state.expenses.map(expense=>`<p class="card">${escape(expense.description)} · ${money(expense.amount)}</p>`).join('')}
     <form class="card" id="close"><input name="event" placeholder="Nome do próximo evento" aria-label="Nome do próximo evento" maxlength="80" required><button ${state.orders.some(order=>!['Entregue','Cancelado'].includes(order.status))?'disabled':''}>Fechar caixa e abrir próximo</button><small>Entregue ou cancele os pedidos em aberto antes de fechar.</small></form>
@@ -158,7 +146,8 @@ function cash() {
 const sections={Dashboard:dashboard,Pedidos:queue,Produtos:products,Financeiro:cash};
 const labels={Dashboard:'Dashboard',Pedidos:'Pedidos',Produtos:'Produtos e estoque',Financeiro:'Financeiro'};
 function render() {
-  app.innerHTML = view==='cardapio' ? menu() : `<section class="hero"><p class="eyebrow">Painel da equipe · Demonstração</p><h1>${labels[tab]}</h1><p>Dados deste navegador</p></section>${sections[tab]()}`;
+  const exportButtons = `<div class="row export-bar"><button class="alt" data-export="pdf">Exportar PDF</button>${view==='painel' && tab==='Financeiro'?'<button data-export="xlsx">Exportar planilha (.xlsx)</button>':''}<span class="export-status" role="status"></span></div>`;
+  app.innerHTML = exportButtons + (view==='cardapio' ? menu() : `<section class="hero"><p class="eyebrow">Painel da equipe · Demonstração</p><h1>${labels[tab]}</h1><p>Dados deste navegador</p></section>${sections[tab]()}`);
 }
 document.addEventListener('click',event=>{
   const button = event.target.closest('button');
@@ -171,7 +160,7 @@ document.addEventListener('click',event=>{
     document.querySelector('#navigation').open=false;
     render();
   }
-  if ('export' in data) exportFinance();
+  if (data.export) downloadReport(button);
   if (data.add) {cart[data.add]=(cart[data.add]||0)+1;render();}
   if (data.remove) {cart[data.remove]--;render();}
   if ('send' in data) {
@@ -186,7 +175,7 @@ document.addEventListener('click',event=>{
     if (!items.length) return render();
     latest=state.next++;
     sessionStorage.setItem('cantina-latest',latest);
-    state.orders.push({id:latest,items,status:'Aguardando pagamento'});
+    state.orders.push({id:latest,items,createdAt:new Date().toISOString(),status:'Aguardando pagamento'});
     cart={};save();
   }
   if (data.toggle || data.next || data.cancel) {
@@ -216,6 +205,7 @@ app.addEventListener('submit',event=>{
         product.stock-=item.qty;
       }
       order.method=value('method');
+      order.paidAt=new Date().toISOString();
       order.status='Em preparo';
     }
   }
@@ -230,9 +220,9 @@ app.addEventListener('submit',event=>{
     if (existing) Object.assign(existing,fields);
     else state.products.push({id:Math.max(0,...state.products.map(item=>item.id))+1,...fields,active:true});
   }
-  if (form.id==='expense' && value('description')) state.expenses.push({description:value('description'),amount:Math.round(Number(value('amount'))*100)});
+  if (form.id==='expense' && value('description')) state.expenses.push({description:value('description'),recordedAt:new Date().toISOString(),amount:Math.round(Number(value('amount'))*100)});
   if (form.id==='close' && value('event') && state.orders.every(order=>['Entregue','Cancelado'].includes(order.status))) {
-    state.closes.unshift({event:state.event,orders:state.orders,expenses:state.expenses});
+    state.closes.unshift({event:state.event,closedAt:new Date().toISOString(),orders:state.orders,expenses:state.expenses});
     state.event=value('event');state.orders=[];state.expenses=[];
   }
   save();
