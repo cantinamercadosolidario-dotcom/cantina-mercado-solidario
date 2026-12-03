@@ -65,12 +65,17 @@ function menu() {
   const items = selected();
   const order = [state,...state.closes].flatMap(event=>event.orders).find(item=>item.id===latest);
   return `<section class="hero"><p class="eyebrow">${state.cashOpen?'Cantina aberta':'Cantina fechada'} · Demonstração</p><h1>O que vamos pedir?</h1><p>Escolha no cardápio e pague no balcão com a senha do pedido.</p></section>
+  <section class="card mission-note" aria-label="Nossa missão">
+    <p><strong>Essa cantina apoia o Mercado Solidário no cuidado com famílias da nossa comunidade.</strong></p>
+    <blockquote>“Façamos bem a todos.” <span>Gálatas 6:10</span></blockquote>
+  </section>
   <div class="grid"><section><h2>Cardápio</h2><div class="cards">${state.products.map(product => `<article class="card">
     <div class="symbol" aria-hidden="true">${({Salgados:'🥐',Doces:'🍰',Bebidas:'🥤'})[product.category] || '🍴'}</div>
     <small class="muted">${escape(product.category)}</small><h3>${escape(product.name)}</h3>
     <div class="row spread"><span class="money">${money(product.price)}</span><button data-add="${product.id}" ${state.cashOpen && product.active && available(product)>(cart[product.id]||0)?'':'disabled'} aria-label="${product.active && available(product)?'Adicionar ':'Esgotado: '}${escape(product.name)}">${product.active && available(product)?'Adicionar':'Esgotado'}</button></div>
   </article>`).join('')}</div></section><aside class="card"><h2>Seu pedido</h2>
-  ${order ? `<div class="notice" role="status"><strong>${number(order)}</strong> · ${order.status}<br>${order.status==='Aguardando pagamento'?'Informe a senha no balcão.':''}</div>` : ''}
+  ${order ? `<div class="notice" role="status"><strong>${number(order)}</strong> · ${order.status}<br>${order.status==='Aguardando pagamento'?'Informe a senha no balcão.':''}</div>
+  ${order.status!=='Cancelado'?'<blockquote class="order-verse">“Todas as vossas coisas sejam feitas com amor.” <span>1 Coríntios 16:14</span></blockquote>':''}` : ''}
   ${items.map(item => `<p class="row spread"><span>${item.qty} × ${escape(item.name)}</span><button class="alt" data-remove="${item.id}" aria-label="Remover uma unidade de ${escape(item.name)}">−</button></p>`).join('') || '<p class="muted">Adicione itens do cardápio.</p>'}
   <p class="row spread"><strong>Total</strong><strong>${money(subtotal(items))}</strong></p>
   ${state.cashOpen && items.length ? `<form id="customer-order" class="order-form">

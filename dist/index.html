@@ -5,7 +5,15 @@
 body{background:#f5f4ef;color:#20201e}header{background:#191918;border-bottom:4px solid #f6bc26}.brand{display:flex;align-items:center;gap:14px;color:#fff;font-weight:700}.brand img{width:135px;mix-blend-mode:screen}.brand span{color:#ffca36;font-size:.85rem}.hero{background:#222220;color:white;border-bottom:5px solid #ffca36}.eyebrow{color:#ffca36}button{background:#ffca36;color:#1c1c19;font-weight:700}button.alt{background:#eeede8;color:#292924}.symbol{background:#fff0bd}.muted{color:#585851}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:12px}.metrics .card{margin:0}.metrics strong{display:block;font-size:1.4rem;margin-top:5px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:10px;border-bottom:1px solid #e7e4db;white-space:nowrap}label{display:grid;gap:4px;font-size:.875rem}label input{max-width:155px}footer{max-width:1040px;margin:12px auto;padding:16px 24px;border-top:1px solid #dedbd1;display:flex;align-items:center;gap:18px}footer img{width:84px}.card a{color:inherit}
 .export-bar{margin:0 0 18px}.export-status:empty{display:none}.export-bar button:disabled{cursor:wait}@font-face{font-family:Inter;src:url(vendor/inter.woff2) format('woff2');font-weight:100 900;font-display:swap}
 body{font-family:Inter,system-ui,sans-serif}h1{font:800 clamp(2.4rem,6vw,4.6rem)/1.07 Inter,system-ui,sans-serif;letter-spacing:-.05em}body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:url(logo-mercado.png) center/ min(76vw,680px) auto no-repeat;filter:invert(1);opacity:.055}body{position:relative;isolation:isolate}
-.order-form{display:grid;align-items:stretch}.order-form input{max-width:none;width:100%}.qr-box{display:block;margin:14px 0}.qr-box svg{display:block;width:175px;height:175px;background:#fff}.qr-box img{display:block;width:175px;height:175px;image-rendering:pixelated}.contact-link{display:inline-block;padding:9px 12px;border-radius:9px;background:#ffca36;font-weight:700;text-decoration:none}.cash-section{margin-bottom:24px}</style>
+.order-form{display:grid;align-items:stretch}.order-form input{max-width:none;width:100%}.qr-box{display:block;margin:14px 0}.qr-box svg{display:block;width:175px;height:175px;background:#fff}.qr-box img{display:block;width:175px;height:175px;image-rendering:pixelated}.contact-link{display:inline-block;padding:9px 12px;border-radius:9px;background:#ffca36;font-weight:700;text-decoration:none}.cash-section{margin-bottom:24px}
+.mission-note{border-left:4px solid #f6bc26;margin-bottom:20px}
+.mission-note p{margin:0 0 6px}
+.mission-note blockquote,.order-verse,.app-footer blockquote{margin:0;color:#585851;font-size:.875rem;line-height:1.55}
+.mission-note blockquote span,.order-verse span,.app-footer blockquote span{font-weight:650}
+.order-verse{margin-bottom:12px}
+.app-footer{justify-content:space-between;flex-wrap:wrap}
+.footer-brand{display:flex;align-items:center;gap:14px}
+</style>
 <link rel="stylesheet" href="navigation.css">
 <header class="mobile-header" id="mobile-header">
   <button type="button" class="menu-toggle" id="menu-toggle" aria-controls="navigation" aria-expanded="false">
@@ -62,6 +70,9 @@ body{font-family:Inter,system-ui,sans-serif}h1{font:800 clamp(2.4rem,6vw,4.6rem)
 </aside>
 <div class="workspace-content" id="workspace-content">
   <main id="app"></main>
-  <footer><img src="logo-vem.webp" alt="Vem pra Casa"><small>Associação Beneficente Vem pra Casa</small></footer>
+  <footer class="app-footer">
+    <div class="footer-brand"><img src="logo-vem.webp" alt="Vem pra Casa"><small>Associação Beneficente Vem pra Casa</small></div>
+    <blockquote>“Por obra e em verdade.” <span>1 João 3:18</span></blockquote>
+  </footer>
 </div>
 <script src="vendor/qrcode.js" defer></script><script src="exports.js" defer></script><script src="app.js" defer></script></html>
