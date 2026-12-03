@@ -14,32 +14,34 @@ function profitTable(name,r) {
   return {name,columns:[column('Produto'),column('Unidades'),...monetaryColumns(['Receita','Custo médio/un.','Custo total','Lucro bruto']),column('Margem',{percent:true})],
     rows:r.products.map(item=>[item.name,item.qty,item.revenue,item.missing?null:item.cost/item.qty,item.missing?null:item.cost,item.missing?null:item.revenue-item.cost,item.missing?null:(item.revenue-item.cost)/item.revenue])};
 }
-function financeReport({day,month,issuer}={}) {
+function financeReport({day,month,start,end,issuer}={}) {
   const daily=day!==undefined;
   const monthly=month!==undefined;
+  const ranged=start!==undefined && end!==undefined;
   const events=daily ? state.closes.filter(close=>closedDay(close)===day) :
-    monthly ? state.closes.filter(close=>closedDay(close).slice(0,7)===month) : [...(state.cashOpen?[state]:[]),...state.closes];
+    monthly ? state.closes.filter(close=>closedDay(close).slice(0,7)===month) :
+    ranged ? state.closes.filter(close=>closedDay(close)>=start && closedDay(close)<=end) : [...(state.cashOpen?[state]:[]),...state.closes];
   const allOrders=events.flatMap(event=>event.orders);
   const allExpenses=events.flatMap(event=>event.expenses);
   const movements=[];
   for (const event of events) {
     for (const order of event.orders.filter(item=>item.method)) {
       movements.push([event.event,dateLabel(order.paidAt),'Entrada',number(order),paymentLabel(order.method),
-        subtotal(order.items),0,order.items.map(item=>item.qty+' × '+item.name).join(', ')]);
+        subtotal(order.items),0,order.paidBy||'',order.items.map(item=>item.qty+' × '+item.name).join(', ')+(order.paymentNote?' · '+order.paymentNote:'')]);
     }
     for (const expense of event.expenses) {
-      movements.push([event.event,dateLabel(expense.recordedAt),'Saída','',paymentLabel(expense.method)||'',0,expense.amount,expense.description]);
+      movements.push([event.event,dateLabel(expense.recordedAt),'Saída','',paymentLabel(expense.method)||'',0,expense.amount,'',expense.description]);
     }
   }
   const profitability=events.map(event=>profitTable(event.event,report(event.orders,event.expenses)));
-  return {title:daily?'Fluxo do dia · '+dayLabel(day):monthly?'Relatório mensal · '+month.split('-').reverse().join('/'):'Financeiro',
-    slug:daily?'fluxo-'+(day||'sem-data'):monthly?'financeiro-'+month:'financeiro',issuer,wide:true,tables:[
+  return {title:daily?'Fluxo do dia · '+dayLabel(day):monthly?'Relatório mensal · '+month.split('-').reverse().join('/'):ranged?'Financeiro · '+dayLabel(start)+' a '+dayLabel(end):'Financeiro',
+    slug:daily?'fluxo-'+(day||'sem-data'):monthly?'financeiro-'+month:ranged?'financeiro-'+start+'-a-'+end:'financeiro',issuer,wide:true,tables:[
     {name:'Abertura e fechamento',columns:[column('Data'),column('Culto ou evento'),column('Aberto por'),column('Abertura'),column('Fechado por'),column('Fechamento')],
       rows:events.map(event=>[dayLabel(closedDay(event)),event.event,event.openedBy||'Sem registro',dateLabel(event.openedAt),event.closedBy||'Sem registro',dateLabel(event.closedAt)])},
-    {name:'Resumo do caixa',columns:cashSummaryColumns,rows:[cashSummaryRow(daily?'Total do dia':monthly?'Total do mês':'Todos os eventos',report(allOrders,allExpenses)),...events.map(event=>cashSummaryRow(event.event,report(event.orders,event.expenses)))]},
+    {name:'Resumo do caixa',columns:cashSummaryColumns,rows:[cashSummaryRow(daily?'Total do dia':monthly?'Total do mês':ranged?'Total do período':'Todos os eventos',report(allOrders,allExpenses)),...events.map(event=>cashSummaryRow(event.event,report(event.orders,event.expenses)))]},
     {name:'Conferência de dinheiro',columns:[column('Evento'),...monetaryColumns(['Fundo de troco','Dinheiro esperado','Dinheiro contado','Diferença'])],
       rows:events.filter(event=>event.openingFloat!=null).map(event=>[event.event,event.openingFloat,expectedCash(event),event.countedCash,event.countedCash==null?null:event.countedCash-expectedCash(event)])},
-    {name:'Fluxo de caixa',columns:[column('Evento'),column('Data e hora'),column('Tipo'),column('Pedido'),column('Pagamento'),...monetaryColumns(['Entradas','Saídas']),column('Descrição')],rows:movements},
+    {name:'Fluxo de caixa',columns:[column('Evento'),column('Data e hora'),column('Tipo'),column('Pedido'),column('Pagamento'),...monetaryColumns(['Entradas','Saídas']),column('Recebido por'),column('Descrição e observação')],rows:movements},
     {name:'Rentabilidade por produto',columns:[column('Evento'),...profitTable('',{products:[]}).columns],rows:profitability.flatMap(table=>table.rows.map(row=>[table.name,...row]))}
   ], note:'Resultado após despesas = faturamento − custo dos itens vendidos − despesas adicionais. Campos de custo e lucro em branco indicam custo histórico indisponível.'};
 }
@@ -144,7 +146,7 @@ async function saveWorkbook(model) {
   for (const table of model.tables) {
     const sheet=workbook.addWorksheet(table.name,{views:[{state:'frozen',ySplit:3}]});
     sheet.columns=table.columns.map(field=>({width:Math.max(17,field.name.length+3),style:field.money?{numFmt:'"R$" #,##0.00;[Red]-"R$" #,##0.00'}:field.percent?{numFmt:'0.0%'}:{}}));
-    if (table.name==='Fluxo de caixa') sheet.getColumn(8).width=42;
+    if (table.name==='Fluxo de caixa') sheet.getColumn(9).width=42;
     sheet.mergeCells(1,1,1,table.columns.length);
     sheet.getCell('A1').value='CANTINA MERCADO SOLIDÁRIO · '+table.name;
     sheet.getCell('A1').font={bold:true,color:{argb:'FFFFFFFF'},size:14};
@@ -169,7 +171,7 @@ async function saveWorkbook(model) {
   const buffer=await workbook.xlsx.writeBuffer();
   const url=URL.createObjectURL(new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   const link=document.createElement('a');
-  link.href=url;link.download='cantina-fluxo-de-caixa.xlsx';link.click();
+  link.href=url;link.download='cantina-'+model.slug+'.xlsx';link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 async function downloadReport(button) {
@@ -179,7 +181,14 @@ async function downloadReport(button) {
   const month=fields.querySelector('[data-report-month]')?.value;
   const daily='cashDay' in button.dataset;
   const monthly='cashMonth' in button.dataset;
-  if ((daily || monthly) && !issuer) {
+  const ranged='cashRange' in button.dataset;
+  const start=fields.querySelector('[data-report-start]')?.value;
+  const end=fields.querySelector('[data-report-end]')?.value;
+  if (ranged && (!start || !end || start>end)) {
+    status.textContent='Informe um intervalo válido, com data final igual ou posterior à inicial.';
+    return;
+  }
+  if ((daily || monthly) && button.dataset.export==='pdf' && !issuer) {
     status.textContent='Informe quem está emitindo o relatório.';
     fields.querySelector('[data-report-issuer]').focus();
     return;
@@ -192,7 +201,7 @@ async function downloadReport(button) {
   status.textContent='Gerando arquivo…';
   try {
     state=read();
-    const model=daily || monthly ? financeReport({day:button.dataset.cashDay,month,issuer}) : pageReport();
+    const model=daily || monthly || ranged ? financeReport({day:button.dataset.cashDay,month,start,end,issuer}) : pageReport();
     if (button.dataset.export==='xlsx') {
       await loadExportLibrary('exceljs');
       await saveWorkbook(model);

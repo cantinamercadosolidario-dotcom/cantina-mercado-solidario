@@ -90,8 +90,10 @@ function queue() {
     <div class="row spread"><h3 class="order-id">${number(order)} <span class="order-status ${order.method?'is-paid':''}">${order.status}</span></h3><strong>${money(subtotal(order.items))}</strong></div>
     <p>${order.items.map(item => `${item.qty} × ${escape(item.name)}`).join(' · ')}</p>
     ${order.customerName ? `<p>Cliente: ${escape(order.customerName)}</p>` : ''}
-    ${order.method ? `<p class="muted">Pago com ${paymentLabel(order.method)}</p>` : ''}
-    ${order.status==='Aguardando pagamento' ? `<form data-pay="${order.id}"><select name="method" aria-label="Forma de pagamento">${methods.map(method => `<option>${method}</option>`).join('')}</select><button>Confirmar pagamento</button><button class="alt" type="button" data-cancel="${order.id}">Cancelar pedido</button></form>` : ''}
+    ${order.method ? `<p class="muted">Comanda fechada · ${paymentLabel(order.method)}${order.paidBy?' · '+escape(order.paidBy):''}</p>` : ''}
+    ${order.status==='Aguardando pagamento' ? `<form data-pay="${order.id}"><label>Forma de pagamento<select name="method" required><option value="">Selecione</option>${methods.map(method => `<option>${method}</option>`).join('')}</select></label>
+    <label>Recebido por<input name="operator" maxlength="80" autocomplete="name" required></label>
+    <label>Observação (opcional)<input name="paymentNote" maxlength="120"></label><button>Fechar comanda</button><button class="alt" type="button" data-cancel="${order.id}">Cancelar pedido</button></form>` : ''}
     ${['Em preparo','Pronto'].includes(order.status) ? `<button data-next="${order.id}">${order.status==='Pronto'?'Marcar como entregue':'Marcar como pronto'}</button>` : ''}
   </article>`).join('') || '<p class="card">Os pedidos enviados aparecem aqui.</p>';
 }
@@ -220,7 +222,12 @@ function cash() {
   return `<article class="card"><h2>Relatório mensal</h2><p class="muted">Inclui os caixas fechados no mês selecionado.</p>
     <div class="row report-fields"><label>Mês<input data-report-month type="month" value="${cashDay.format(new Date()).slice(0,7)}" required></label>
     <label>Responsável pela emissão<input data-report-issuer maxlength="80" autocomplete="name" required></label>
-    <button type="button" class="alt" data-export="pdf" data-cash-month>Gerar PDF mensal</button><span class="export-status" role="status"></span></div></article>
+    <button type="button" class="alt" data-export="pdf" data-cash-month>Gerar PDF mensal</button>
+    <button type="button" class="alt" data-export="xlsx" data-cash-month>Baixar planilha do mês</button><span class="export-status" role="status"></span></div></article>
+    <article class="card"><h2>Planilha por período</h2><p class="muted">Selecione as datas dos caixas fechados.</p>
+    <div class="row report-fields"><label>Data inicial<input data-report-start type="date" value="${cashDay.format(new Date()).slice(0,7)}-01" required></label>
+    <label>Data final<input data-report-end type="date" value="${cashDay.format(new Date())}" required></label>
+    <button type="button" class="alt" data-export="xlsx" data-cash-range>Baixar planilha do período</button><span class="export-status" role="status"></span></div></article>
     ${state.cashOpen?`<article class="card"><h2>${escape(state.event)}</h2>${totals(state.orders,state.expenses)}<p>${pending} pedido(s) aguardando pagamento</p></article>
     <article class="card"><h2>Entradas do evento</h2>${state.orders.filter(order=>order.method).map(order=>`<p class="row spread"><span>Pedido ${number(order)} · ${paymentLabel(order.method)}</span><strong>${money(subtotal(order.items))}</strong></p>`).join('') || '<p>Nenhum pagamento confirmado.</p>'}</article>
     <article class="card"><h2>Rentabilidade por produto</h2>${productReport(state.orders,state.expenses)}</article>
@@ -356,6 +363,8 @@ app.addEventListener('submit',event=>{
   if (form.dataset.pay && state.cashOpen) {
     const order=state.orders.find(item=>item.id===Number(form.dataset.pay));
     if (order?.status==='Aguardando pagamento' && methods.includes(value('method'))) {
+      const operator=value('operator');
+      if (!operator) return window.alert('Informe quem recebeu o pagamento.');
       const enough=order.items.every(item=>state.products.find(product=>product.id===item.id)?.stock>=item.qty);
       if (!enough) return window.alert('Ajuste o estoque físico antes de confirmar este pedido.');
       for (const item of order.items) {
@@ -363,6 +372,8 @@ app.addEventListener('submit',event=>{
         product.stock-=item.qty;
       }
       order.method=value('method');
+      order.paidBy=operator;
+      order.paymentNote=value('paymentNote');
       order.paidAt=new Date().toISOString();
       order.status='Em preparo';
     }
