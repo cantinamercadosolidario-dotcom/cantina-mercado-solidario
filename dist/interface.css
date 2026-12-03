@@ -30,3 +30,46 @@ main{max-width:1180px}
   .mobile-order-bar a{display:inline-block;padding:11px 13px;border-radius:9px;background:var(--gold);color:#211d15;text-decoration:none;font-weight:750}
   .order-summary{scroll-margin-bottom:78px}
 }
+
+body{background:#f6f4ed;color:var(--ink)}
+main{padding-top:28px;padding-bottom:32px}
+.hero{margin-top:0;box-shadow:0 8px 22px #2520140d}
+.hero h1{margin-bottom:11px}
+.menu-hero{background:linear-gradient(115deg,#fff7df,#f6e3ab)}
+.eyebrow{font-size:.875rem;letter-spacing:.035em}
+.panel-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.panel-heading h1{font-size:clamp(2rem,5vw,3.75rem)}
+.panel-heading .export-bar{margin:0}
+.panel-heading .export-status{color:#f8edcf}
+.is-cardapio #app>.export-bar{margin:18px 0 0}
+.card{border-color:#e8e3d7;box-shadow:0 3px 12px #25201408}
+.card h2,.card h3{letter-spacing:-.025em}
+.product-card{padding:13px;border-radius:15px}
+.product-card .symbol{min-height:66px;display:grid;place-items:center}
+.product-card button{padding-inline:10px}
+button,.contact-link,.mobile-order-bar a{min-height:42px}
+button:not(:disabled):hover,.mobile-order-bar a:hover{filter:brightness(.95)}
+button.alt{background:#f4f0e6;border-color:#e5ddca}
+input,select{border-color:#d9d0bd;background:#fffefa;min-height:42px;color:var(--ink)}
+label{font-weight:650}
+input,select{font-weight:400}
+form.card,.card form{row-gap:14px}
+.card form:has(label){align-items:end}
+.scroll{border-radius:9px;border:1px solid #eee7d8}
+th,td{padding:11px 12px}
+thead th{background:#f9efcf;color:#4a3c20;font-size:.875rem}
+tbody tr:nth-child(even){background:#fbf9f2}
+tbody tr:last-child td,tbody tr:last-child th{border-bottom:0}
+.notice{background:#fff4d4;border:1px solid #f0dc9e}
+.sidebar{border-right-color:#332b1d}
+.sidebar-head{border-color:#ffffff16}
+.sidebar-nav h2{font-size:.875rem;letter-spacing:.085em}
+.nav-item{transition:background-color .15s,color .15s}
+@media(max-width:700px){
+  main{padding-top:16px}
+  .panel-heading{gap:14px}
+  .panel-heading .export-bar{width:100%}
+  .product-card button{flex:none}
+  .is-cardapio .mobile-order-bar{position:fixed;left:0;right:0;bottom:0;margin:0}
+  .is-cardapio:has(.mobile-order-bar) .app-footer{margin-bottom:80px}
+}

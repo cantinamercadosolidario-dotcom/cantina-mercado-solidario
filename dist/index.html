@@ -4,7 +4,7 @@
 *{box-sizing:border-box}body{margin:0;background:#f8f6ef;color:#202d24;font:16px system-ui,sans-serif}header{background:#173e30;color:white}main{max-width:1040px;margin:auto;padding:20px 24px}h1,h2,h3,p{margin:0 0 12px}h1{font:clamp(2.6rem,7vw,5rem) Georgia;letter-spacing:-.04em}button,input,select{font:inherit;border-radius:10px;padding:10px 13px;border:1px solid #b6c5b7}button{background:#216347;color:white;border-color:transparent;cursor:pointer}button.alt{background:#e4eee5;color:#194331}button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #c58712;outline-offset:2px}.hero{padding:35px 28px;background:#e6ecd9;border-radius:22px;margin:10px 0 22px}.eyebrow{color:#365a3c;font-weight:750}.grid{display:grid;grid-template-columns:2fr 1fr;gap:20px;align-items:start}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px}.card{background:#fff;border:1px solid #e0e5d8;border-radius:16px;padding:16px;margin-bottom:12px}.symbol{font-size:2rem;background:#fbefd6;border-radius:12px;padding:12px;margin-bottom:12px}.row,form{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.spread{justify-content:space-between}.muted{color:#4f6054}.money{font-weight:800}.notice{background:#f6e8be;padding:12px;border-radius:12px;margin-bottom:12px}small{font-size:.875rem}@media(max-width:680px){.grid{grid-template-columns:1fr}main{padding:14px}.hero{padding:22px}}
 body{background:#f5f4ef;color:#20201e}header{background:#191918;border-bottom:4px solid #f6bc26}.brand{display:flex;align-items:center;gap:14px;color:#fff;font-weight:700}.brand img{width:135px;mix-blend-mode:screen}.brand span{color:#ffca36;font-size:.85rem}.hero{background:#222220;color:white;border-bottom:5px solid #ffca36}.eyebrow{color:#ffca36}button{background:#ffca36;color:#1c1c19;font-weight:700}button.alt{background:#eeede8;color:#292924}.symbol{background:#fff0bd}.muted{color:#585851}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:12px}.metrics .card{margin:0}.metrics strong{display:block;font-size:1.4rem;margin-top:5px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:10px;border-bottom:1px solid #e7e4db;white-space:nowrap}label{display:grid;gap:4px;font-size:.875rem}label input{max-width:155px}footer{max-width:1040px;margin:12px auto;padding:16px 24px;border-top:1px solid #dedbd1;display:flex;align-items:center;gap:18px}footer img{width:84px}.card a{color:inherit}
 .export-bar{margin:0 0 18px}.export-status:empty{display:none}.export-bar button:disabled{cursor:wait}@font-face{font-family:Inter;src:url(vendor/inter.woff2) format('woff2');font-weight:100 900;font-display:swap}
-body{font-family:Inter,system-ui,sans-serif}h1{font:800 clamp(2.4rem,6vw,4.6rem)/1.07 Inter,system-ui,sans-serif;letter-spacing:-.05em}body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:url(logo-mercado.png) center/ min(76vw,680px) auto no-repeat;filter:invert(1);opacity:.055}body{position:relative;isolation:isolate}
+body{font-family:Inter,system-ui,sans-serif}h1{font:800 clamp(2.4rem,6vw,4.6rem)/1.07 Inter,system-ui,sans-serif;letter-spacing:-.05em}body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:url(logo-mercado-transparente.png) center/ min(76vw,680px) auto no-repeat;filter:invert(1);opacity:.055}body{position:relative;isolation:isolate}
 .order-form{display:grid;align-items:stretch}.order-form input{max-width:none;width:100%}.qr-box{display:block;margin:14px 0}.qr-box svg{display:block;width:175px;height:175px;background:#fff}.qr-box img{display:block;width:175px;height:175px;image-rendering:pixelated}.contact-link{display:inline-block;padding:9px 12px;border-radius:9px;background:#ffca36;font-weight:700;text-decoration:none}.cash-section{margin-bottom:24px}
 .mission-note{border-left:4px solid #f6bc26;margin-bottom:20px}
 .mission-note p{margin:0 0 6px}
@@ -16,9 +16,9 @@ body{font-family:Inter,system-ui,sans-serif}h1{font:800 clamp(2.4rem,6vw,4.6rem)
 
 .launch-mark{display:none}
 @media(prefers-reduced-motion:no-preference){
-  .launch-mark{position:fixed;inset:0;z-index:20;display:grid;place-items:center;pointer-events:none;overflow:hidden;background:#191918;animation:launch-exit .85s ease both}
-  .launch-mark div{width:min(64vw,260px);animation:launch-rise .65s cubic-bezier(.2,.75,.3,1) both}
-  .launch-mark img{display:block;width:100%;mix-blend-mode:screen}
+  .launch-mark{position:fixed;inset:0;z-index:20;display:grid;place-items:center;pointer-events:none;overflow:hidden;background:#171715;animation:launch-exit 1s ease both}
+  .launch-mark div{width:min(64vw,250px);animation:launch-rise .75s cubic-bezier(.2,.75,.3,1) both}
+  .launch-mark img{display:block;width:100%;height:auto}
   .launch-mark div::after{content:"";display:block;width:46%;height:3px;margin:14px auto 0;border-radius:8px;background:#ffca36;animation:launch-line .5s .1s ease-out both}
   @keyframes launch-rise{from{opacity:0;transform:translateY(10px) scale(.92)}to{opacity:1;transform:translateY(0) scale(1)}}
   @keyframes launch-line{from{opacity:0;transform:scaleX(.2)}to{opacity:1;transform:scaleX(1)}}
@@ -27,7 +27,7 @@ body{font-family:Inter,system-ui,sans-serif}h1{font:800 clamp(2.4rem,6vw,4.6rem)
 </style>
 <link rel="stylesheet" href="navigation.css">
 <link rel="stylesheet" href="interface.css">
-<div class="launch-mark" aria-hidden="true"><div><img src="logo-mercado.png" alt="" fetchpriority="high"></div></div>
+<div class="launch-mark" aria-hidden="true"><div><img src="logo-mercado-transparente.png" width="420" height="137" alt="" fetchpriority="high"></div></div>
 <header class="mobile-header" id="mobile-header">
   <button type="button" class="menu-toggle" id="menu-toggle" aria-controls="navigation" aria-expanded="false">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>

@@ -260,7 +260,8 @@ function render() {
   badge.textContent=String(pending);
   badge.setAttribute('aria-label',pending+' aguardando pagamento');
   const exportButtons = `<div class="row export-bar"><button class="alt" data-export="pdf">Exportar PDF</button>${view==='painel' && tab==='Financeiro'?'<button data-export="xlsx">Exportar planilha (.xlsx)</button>':''}<span class="export-status" role="status"></span></div>`;
-  app.innerHTML = exportButtons + (view==='cardapio' ? menu() : `<section class="hero"><p class="eyebrow">Painel da equipe · Demonstração</p><h1>${labels[tab]}</h1><p>Dados deste navegador</p></section>${sections[tab]()}`);
+  app.innerHTML = view==='cardapio' ? menu()+exportButtons :
+    `<section class="hero panel-heading"><div><p class="eyebrow">Painel da equipe · Demonstração</p><h1>${labels[tab]}</h1><p>Dados deste navegador</p></div>${exportButtons}</section>${sections[tab]()}`;
 }
 document.addEventListener('click',event=>{
   if (event.target.closest('[data-jump-order]')) {
