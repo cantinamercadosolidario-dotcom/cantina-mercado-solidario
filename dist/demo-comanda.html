@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Demo · Cantina Mercado Solidário</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #f6f2e9; color: #211e18; font: 16px system-ui }
+header { padding: 20px; background: #211e18; color: #ffe18a; border-bottom: 4px solid #efbd3e; font-weight: bold }
+main { max-width: 520px; margin: auto; padding: 20px 16px }
+article { background: white; border: 1px solid #dfd8c8; border-radius: 16px; padding: 22px }
+h1 { margin: 0 0 12px }
+button, select { width: 100%; display: block; font: inherit; padding: 12px; margin: 8px 0 14px; border: 1px solid #bfaf91; border-radius: 8px }
+button { background: #ffd768; font-weight: bold; cursor: pointer }
+.secondary { background: white }
+output { display: inline-block; padding: 8px; background: #fff0bd; border-radius: 8px }
+output.paid { background: #d5eedc }
+small { display: block; margin-top: 14px }
+</style>
+<header>Cantina Mercado Solidário</header>
+<main>
+<p>Pedidos · Simulação do voluntário</p>
+<article>
+<h1>Comanda #001</h1>
+<output id="status">Aguardando pagamento</output>
+<p>Cliente: Ana</p>
+<p id="items">1 × Pão de queijo</p>
+<p><strong>Total <span id="total">R$ 3,00</span></strong></p>
+<form id="checkout">
+<details><summary>Adicionar item</summary><button class="secondary" id="add" type="button">Adicionar refrigerante · R$ 5,00</button></details>
+<p><label for="method">Forma de pagamento</label>
+<select id="method" required><option value="">Selecione</option><option>Pix</option><option>Dinheiro</option><option>Crédito</option><option>Débito</option></select></p>
+<button>Fechar comanda</button>
+</form>
+<div id="result" hidden><p id="receipt"></p><button class="secondary" id="reset">Recomeçar a simulação</button></div>
+</article>
+<small>Pedido fictício. A simulação não registra vendas reais.</small>
+</main>
+<script>
+const get = (id) => document.getElementById(id);
+let quantity = 0;
+get('add').onclick = () => {
+  quantity++;
+  get('items').textContent = '1 × Pão de queijo · ' + quantity + ' × Refrigerante';
+  get('total').textContent = (3 + 5 * quantity).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+};
+get('checkout').onsubmit = (event) => {
+  event.preventDefault();
+  get('status').textContent = 'Paga';
+  get('status').classList.add('paid');
+  get('receipt').textContent = 'Pagamento registrado na simulação · ' + get('method').value + ' · ' + get('total').textContent;
+  get('checkout').hidden = true;
+  get('result').hidden = false;
+};
+get('reset').onclick = () => location.reload();
+</script>
+</html>
