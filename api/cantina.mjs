@@ -304,7 +304,12 @@ async function data(request,env,path) {
       return send({roles:await db.rest('cantina_roles',{filter:{select:'email,role',order:'email.asc'}})});
     }
     const {revision,state}=await current(db);
-    if (path==='/api/menu') return send({data:menuState(state)});
+    if (path==='/api/menu') {
+      const donationPix=clean(env.CANTINA_DONATION_PIX,500);
+      const donationRecipient=clean(env.CANTINA_DONATION_RECIPIENT,100);
+      return send({data:{...menuState(state),donationPix:donationRecipient&&/^000201[!-~]+6304[0-9A-Fa-f]{4}$/.test(donationPix)?donationPix:'',
+        donationRecipient}});
+    }
     if (path==='/api/staff') {
       checked(operator,'Faça login com uma conta autorizada.',403);
       return send({revision,data:admin?state:staffState(state)});

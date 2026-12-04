@@ -183,6 +183,40 @@ function customerReceipt(order) {
     <p class="muted">${order.items.map(item=>`${item.qty} × ${escape(item.name)}`).join(' · ')} · <strong>${money(subtotal(order.items))}</strong></p>
   </section>`;
 }
+const customerNavIcons={
+  cart:'<path d="M2 4h3l3 12h11l3-9H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="m14 14-2.6-2.4a1.4 1.4 0 0 1 2-2l.6.5.6-.5a1.4 1.4 0 0 1 2 2Z"/>',
+  orders:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6m-6 4h6"/>',
+  project:'<path d="m2 11 10-8 10 8M5 10v11h14V10m-7 8-2.7-2.5a1.5 1.5 0 0 1 2.2-2.1l.5.5.5-.5a1.5 1.5 0 0 1 2.2 2.1z"/>',
+  donation:'<path d="M12 12 8 8a2.4 2.4 0 0 1 3.4-3.4l.6.6.6-.6A2.4 2.4 0 0 1 16 8zM3 11v4l5 5h3v-3l-4-4H5m16-2v4l-5 5h-3v-3l4-4h2"/>'
+};
+function customerNavigation(quantity,order) {
+  const entries=[
+    ['cart','Carrinho','seu-pedido',quantity||''],
+    ['orders','Meus pedidos','meus-pedidos',order?.status==='Pronto'?'!':''],
+    ['project','Nosso projeto','project-card',''],
+    ['donation','Contribuir','contribuir','']
+  ];
+  return `<nav class="customer-bottom-nav" aria-label="Menu do cardápio">
+    ${entries.map(([icon,label,id,badge])=>`<a href="#${id}" data-customer-jump class="${icon==='cart'&&quantity?'cart-filled':''}">
+      <span class="customer-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${customerNavIcons[icon]}</svg>
+      ${badge?`<small aria-label="${icon==='orders'?'Pedido pronto':badge+' itens no carrinho'}">${badge}</small>`:''}</span><span>${label}</span></a>`).join('')}
+  </nav>`;
+}
+function contribution() {
+  const pix=state.donationPix;
+  let details='<p>O Pix para contribuições ainda não está disponível neste cardápio.</p>';
+  if (pix) {
+    const qr=qrcode(0,'M');
+    qr.addData(pix);
+    qr.make();
+    details=`<p>Recebedor: <strong>${escape(state.donationRecipient)}</strong></p>
+      <img src="${qr.createDataURL(4,16)}" alt="QR Code Pix para contribuir com o Mercado Solidário">
+      <label>Pix copia e cola<input readonly value="${escape(pix)}"></label>
+      <button type="button" data-copy-donation>Copiar Pix</button> <span role="status" data-donation-status></span>`;
+  }
+  return `<details class="card customer-donation" id="contribuir"><summary>Contribuir com o Mercado Solidário</summary>
+    <p>Sua contribuição ajuda a cuidar de famílias da nossa comunidade. Use o balcão para pagar sua comanda.</p>${details}</details>`;
+}
 function menu() {
   const items = selected();
   const order = hosted?activeReceipt:[state,...state.closes].flatMap(event=>event.orders).find(item=>item.id===latest);
@@ -190,21 +224,22 @@ function menu() {
   return `<section class="hero menu-hero"><p class="eyebrow">${state.cashOpen?'Cantina aberta':'Cantina fechada'}${hosted?'':' · Demonstração'}</p><h1>O que vamos pedir?</h1><p>${state.cashOpen?'Escolha no cardápio e pague no balcão com a senha do pedido.':'Você pode consultar o cardápio. Os pedidos abrem quando a cantina iniciar o atendimento.'}</p></section>
   ${projectCard()}
   <div class="grid menu-layout"><section><h2>Cardápio</h2>${menuProducts()}</section><aside class="card order-summary" id="seu-pedido" tabindex="-1"><h2>Seu pedido</h2>
-  ${order?customerReceipt(order):''}
   ${order&&order.status!=='Cancelado'?'<blockquote class="order-verse">“Todas as vossas coisas sejam feitas com amor.” <span>1 Coríntios 16:14</span></blockquote>':''}
-  ${items.length&&order?'<h3>Novo pedido</h3>':''}
   ${items.map(item => `<div class="row spread order-cart-line"><span>${item.qty} × ${escape(item.name)}</span>
     <div class="row"><button class="alt" type="button" data-remove="${item.id}" aria-label="Remover uma unidade de ${escape(item.name)}">−</button>
-    <button class="alt" type="button" data-add="${item.id}" ${state.cashOpen&&available(state.products.find(product=>product.id===item.id))>item.qty&&item.qty<99?'':'disabled'} aria-label="Acrescentar uma unidade de ${escape(item.name)}">+</button></div></div>`).join('') || (order?'':'<p class="muted">Adicione itens do cardápio.</p>')}
-  ${items.length||!order?`<p class="row spread"><strong>Total</strong><strong>${money(subtotal(items))}</strong></p>`: ''}
+    <button class="alt" type="button" data-add="${item.id}" ${state.cashOpen&&available(state.products.find(product=>product.id===item.id))>item.qty&&item.qty<99?'':'disabled'} aria-label="Acrescentar uma unidade de ${escape(item.name)}">+</button></div></div>`).join('') || '<p class="muted">Adicione itens do cardápio.</p>'}
+  <p class="row spread"><strong>Total</strong><strong>${money(subtotal(items))}</strong></p>
   ${state.cashOpen && items.length ? `<form id="customer-order" class="order-form">
     <label>Seu nome<input name="customerName" autocomplete="name" required maxlength="80" value="${escape(customerDraft.name)}"></label>
     <label>Telefone com DDD<input name="phone" type="tel" autocomplete="tel" required maxlength="24" value="${escape(customerDraft.phone)}"></label>
     <small class="muted">A cantina usa seu nome e telefone para identificar o pedido e entrar em contato.${hosted?'':' Na demonstração, use dados fictícios.'}</small>
     <button>Enviar pedido</button></form>` : !state.cashOpen ? '<p class="notice">A cantina recebe pedidos quando o caixa está aberto.</p>' : ''}</aside></div>
-  ${items.length||order&&!finalOrder(order)?`<div class="mobile-order-bar">
-    <a href="#seu-pedido" data-jump-order><span>${items.length?'Ver pedido':'Acompanhar pedido'}</span>
-      <strong>${items.length?`${quantity} ${quantity===1?'item':'itens'} · ${money(subtotal(items))}`:'Senha '+number(order)}</strong></a></div>`:''}`;
+  <section class="card customer-history" id="meus-pedidos" tabindex="-1"><h2>Meus pedidos</h2>
+    ${order?customerReceipt(order):'<p>Nenhum pedido recente neste navegador.</p>'}
+    ${hosted?orderHistory.filter(entry=>entry.order!==order && entry.token!==receiptToken).map(({order:past})=>`<p><strong>Pedido ${number(past)}</strong> · ${money(subtotal(past.items))}<br><span class="muted">${past.items.map(item=>`${item.qty} × ${escape(item.name)}`).join(' · ')}</span></p>`).join(''):''}
+  </section>
+  ${contribution()}
+  ${customerNavigation(quantity,order)}`;
 }
 const finalOrder = order => ['Entregue','Cancelado','Estornado'].includes(order.status);
 function applyOrderSearch() {
@@ -579,11 +614,13 @@ function render() {
   if (search) applyProductSearch(search);
 }
 document.addEventListener('click',event=>{
-  if (event.target.closest('[data-jump-order]')) {
+  const shortcut=event.target.closest('[data-customer-jump]');
+  if (shortcut) {
     event.preventDefault();
-    const summary=document.querySelector('#seu-pedido');
-    summary?.scrollIntoView({block:'start'});
-    summary?.focus({preventScroll:true});
+    const section=document.querySelector(shortcut.hash);
+    if (section instanceof HTMLDetailsElement) section.open=true;
+    section?.scrollIntoView({block:'start'});
+    (section?.querySelector(':scope > summary')||section)?.focus({preventScroll:true});
     return;
   }
   const button = event.target.closest('button');
@@ -623,6 +660,12 @@ document.addEventListener('click',event=>{
     return;
   }
   if ("retryOnline" in data) return location.reload();
+  if ('copyDonation' in data) {
+    const status=app.querySelector('[data-donation-status]');
+    navigator.clipboard.writeText(state.donationPix).then(()=>{status.textContent='Pix copiado.';})
+      .catch(()=>{status.textContent='Selecione e copie o código no campo acima.';});
+    return;
+  }
   if (data.export) downloadReport(button);
   if ('copyMenu' in data) copyMenuLink();
   if ('printQr' in data) downloadQrCard(button);

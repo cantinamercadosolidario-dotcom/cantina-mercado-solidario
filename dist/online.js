@@ -12,8 +12,24 @@ const canManage=()=>profile.role==='owner'||profile.role==='gestao';
 const authKey='cantina-auth';
 let authToken=sessionStorage.getItem(authKey);
 const receiptKey='cantina-server-receipt';
-let receiptToken=sessionStorage.getItem(receiptKey);
-let activeReceipt;
+const orderHistoryKey='cantina-receipt-history';
+function readOrderHistory() {
+  try {
+    const history=JSON.parse(localStorage.getItem(orderHistoryKey)||'[]');
+    return Array.isArray(history)?history:[];
+  } catch {return [];}
+}
+let orderHistory=teamPage?[]:readOrderHistory();
+let receiptToken=sessionStorage.getItem(receiptKey)||orderHistory[0]?.token;
+function rememberReceipt(order, token) {
+  if (!token) return;
+  const existing=orderHistory.find(entry=>entry.token===token);
+  const entry={token,order};
+  if (existing) orderHistory=orderHistory.map(item=>item.token===token?entry:item);
+  else orderHistory=[entry,...orderHistory].slice(0,10);
+  try {localStorage.setItem(orderHistoryKey,JSON.stringify(orderHistory));} catch {}
+}
+let activeReceipt=orderHistory.find(entry=>entry.token===receiptToken)?.order;
 
 async function api(path,body) {
   const headers=authToken&&teamPage?{Authorization:'Bearer '+authToken}:{};
@@ -41,6 +57,7 @@ async function refreshOnline(expectedVersion=operationVersion) {
       const {order}=await api('receipt',{token:receiptToken});
       changed ||= JSON.stringify(activeReceipt)!==JSON.stringify(order);
       activeReceipt=order;
+      rememberReceipt(order,receiptToken);
     } catch {
       // A pending request can be retried with the same key.
     }
@@ -57,7 +74,7 @@ async function onlineAction(path,body) {
   let redraw=false;
   try {
     const result=await api(path,body);
-    if (result.order) activeReceipt=result.order;
+    if (result.order) {activeReceipt=result.order;rememberReceipt(result.order,body.token);}
     if (result.data) updateServerState(result);
     else {
       try {await refreshOnline();}

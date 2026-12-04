@@ -21,13 +21,9 @@ main{max-width:1180px}
 .order-status.is-paid{background:#e7f0e4;color:#294927}
 .metrics .card{background:var(--paper);border-color:var(--subtle);border-top:3px solid #e7bd55;font-size:.9rem;color:#5d574a}
 .metrics .card strong{font-size:clamp(1.2rem,2.1vw,1.55rem);color:var(--ink);font-variant-numeric:tabular-nums}
-.mobile-order-bar{display:none}
 @media(max-width:700px){
   .menu-layout{grid-template-columns:minmax(0,1fr)}
   .order-summary{position:static}
-  .mobile-order-bar{position:sticky;bottom:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px -14px -14px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#24211b;color:white}
-  .mobile-order-bar strong{display:block}
-  .mobile-order-bar a{display:inline-block;padding:11px 13px;border-radius:9px;background:var(--gold);color:#211d15;text-decoration:none;font-weight:750}
   .order-summary{scroll-margin-bottom:78px}
 }
 
@@ -47,8 +43,8 @@ main{padding-top:28px;padding-bottom:32px}
 .product-card{padding:13px;border-radius:15px}
 .product-card .symbol{min-height:66px;display:grid;place-items:center}
 .product-card button{padding-inline:10px}
-button,.contact-link,.mobile-order-bar a{min-height:42px}
-button:not(:disabled):hover,.mobile-order-bar a:hover{filter:brightness(.95)}
+button,.contact-link{min-height:42px}
+button:not(:disabled):hover{filter:brightness(.95)}
 button.alt{background:#f4f0e6;border-color:#e5ddca}
 input,select{border-color:#d9d0bd;background:#fffefa;min-height:42px;color:var(--ink)}
 label{font-weight:650}
@@ -70,9 +66,6 @@ tbody tr:last-child td,tbody tr:last-child th{border-bottom:0}
   .panel-heading{gap:14px}
   .panel-heading .export-bar{width:100%}
   .product-card button{flex:none}
-  .is-cardapio .mobile-order-bar{position:fixed;left:0;right:0;bottom:0;margin:0}
-  .is-cardapio .mobile-order-bar a{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%}
-  .is-cardapio:has(.mobile-order-bar) .app-footer{margin-bottom:calc(80px + env(safe-area-inset-bottom))}
 }
 .menu-address{margin-top:14px;max-width:35rem}
 .menu-address input{max-width:none;width:100%}
@@ -199,3 +192,14 @@ button:focus-visible,.contact-link:focus-visible,.secondary-link:focus-visible{o
 .customer-receipt p{margin:8px 0 0}
 .order-cart-line{padding:8px 0;border-bottom:1px solid var(--subtle)}
 .order-cart-line button{min-width:44px;padding:6px 10px}
+.customer-bottom-nav{position:fixed;inset:auto 0 0;z-index:3;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:#211e18;color:#fff7e6;padding:7px max(5px,calc((100% - 540px)/2)) calc(7px + env(safe-area-inset-bottom));box-shadow:0 -2px 14px #30221125}
+.customer-bottom-nav a{min-height:52px;display:grid;justify-items:center;align-content:center;gap:3px;padding:3px 2px;color:inherit;font-size:clamp(.66rem,2.9vw,.86rem);font-weight:700;text-decoration:none;text-align:center;border-radius:9px}
+.customer-bottom-nav a:hover,.customer-bottom-nav a:focus-visible{background:#ffffff16}
+.customer-bottom-nav .cart-filled{background:#ffdc8730;color:#ffdc87}
+.customer-nav-icon{position:relative;display:block;width:24px;height:24px}
+.customer-nav-icon svg{width:100%;height:100%}
+.customer-nav-icon small{position:absolute;top:-4px;left:17px;min-width:16px;padding:0 4px;border-radius:10px;background:#ffcf61;color:#211e18;font-size:10px;line-height:16px}
+.is-cardapio:has(.customer-bottom-nav) .app-footer{margin-bottom:calc(72px + env(safe-area-inset-bottom))}
+.customer-history,.customer-donation,#project-card{scroll-margin-top:14px}
+.customer-donation img{display:block;max-width:100%;height:auto}
+.customer-donation summary{cursor:pointer;font-weight:700}
