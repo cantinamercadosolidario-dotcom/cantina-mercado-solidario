@@ -96,7 +96,7 @@ function available(state,id) {
     .flatMap(order=>order.items).filter(item=>item.id===id).reduce((sum,item)=>sum+item.qty,0);
 }
 function menuState(state) {
-  return {...seed,cashOpen:state.cashOpen,products:state.products.map(({id,name,category,price,active,photo})=>
+  return {...seed,cashOpen:state.cashOpen,projectPhotos:state.projectPhotos||[],products:state.products.map(({id,name,category,price,active,photo})=>
     ({id,name,category,price,active,photo,stock:Math.max(0,available(state,id))}))};
 }
 function staffState(state) {
@@ -190,14 +190,18 @@ const record = value => value && typeof value==='object' && !Array.isArray(value
 const text = (value,max) => typeof value==='string' && value.length<=max;
 const cents = value => Number.isSafeInteger(value)&&value>=0&&value<=999999999;
 function validateState(state,photoBase) {
+  const validPhoto=photo=>typeof photo==='string'&&photo.startsWith(photoBase)&&/^[a-f0-9]{64}\.jpg$/.test(photo.slice(photoBase.length));
   const lists=['products','orders','expenses','closes','customers','purchases','tasks','repasses'];
   checked(record(state)&&lists.every(key=>Array.isArray(state[key]))&&typeof state.cashOpen==='boolean'&&
     Number.isSafeInteger(state.next)&&state.next>0&&Number.isSafeInteger(state.workNext)&&state.workNext>0,
     'Formato do arquivo de dados inválido.');
+  checked(state.projectPhotos==null || Array.isArray(state.projectPhotos)&&state.projectPhotos.length<=3&&
+    state.projectPhotos.every(item=>record(item)&&validPhoto(item.photo)&&text(item.caption,100)),
+    'Há fotos inválidas na galeria do projeto.');
   checked(state.products.every(product=>record(product)&&Number.isSafeInteger(product.id)&&product.id>0&&
     text(product.name,80)&&text(product.category,40)&&cents(product.price)&&product.price>0&&
     (product.cost==null||cents(product.cost))&&cents(product.stock)&&typeof product.active==='boolean'&&
-    (product.photo==null || typeof product.photo==='string' && product.photo.startsWith(photoBase) && /^[a-f0-9]{64}\.jpg$/.test(product.photo.slice(photoBase.length)))),
+    (product.photo==null || validPhoto(product.photo))),
     'Há produtos inválidos no arquivo.');
   checked(new Set(state.products.map(item=>item.id)).size===state.products.length,'Há produtos duplicados.');
   const orders=new Set();

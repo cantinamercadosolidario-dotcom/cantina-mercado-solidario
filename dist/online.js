@@ -144,7 +144,14 @@ function counterForm() {
 function adminPanel() {
   const last=localStorage.getItem('cantina-last-backup');
   const due=!last||Date.now()-Number(last)>7*86400000;
-  return `<article class="card"><h2>Guia da coordenação</h2><p>Consulte o passo a passo de atendimento, fechamento e primeiros testes.</p><a class="contact-link" href="/guias/guia-coordenacao.pdf" target="_blank" rel="noopener">Abrir guia em PDF</a></article><article class="card"><h2>Backups</h2>
+  const project=`<article class="card"><h2>Fotos do Mercado Solidário</h2>
+    <p>Publique até três fotos no card do cardápio. A primeira fica em destaque. Use imagens com autorização para publicação.</p>
+    <div class="project-gallery">${state.projectPhotos.map(item=>`<figure><img src="${escape(item.photo)}" alt="${escape(item.caption||'Foto do projeto')}" loading="lazy">
+      <figcaption>${escape(item.caption||'Foto do projeto')}</figcaption><button type="button" class="alt" data-remove-project-photo="${escape(item.photo)}">Retirar do cardápio</button></figure>`).join('')}</div>
+    ${state.projectPhotos.length<3?`<form id="project-photo"><label>Foto do projeto<input name="photo" type="file" accept="image/*" required></label>
+    <label>Legenda<input name="caption" maxlength="100" placeholder="Ex.: Atendimento no Mercado Solidário"></label>
+    <button>Publicar foto</button></form>`:''}</article>`;
+  return project+`<article class="card"><h2>Guia da coordenação</h2><p>Consulte o passo a passo de atendimento, fechamento e primeiros testes.</p><a class="contact-link" href="/guias/guia-coordenacao.pdf" target="_blank" rel="noopener">Abrir guia em PDF</a></article><article class="card"><h2>Backups</h2>
     <p>O banco guarda uma cópia antes da primeira alteração de cada dia. Baixe também uma cópia para guardar fora do app.</p>
     ${due?'<p class="notice">Lembrete: baixe uma cópia nesta semana.</p>':''}
     <a class="contact-link" href="/api/backup" data-download-backup>Baixar backup completo</a>
@@ -231,4 +238,19 @@ async function productPhotoData(file) {
     }
     throw new Error('A foto ficou muito grande. Tente outra imagem.');
   } finally {URL.revokeObjectURL(url);}
+}
+
+async function uploadSelectedPhoto(form,file) {
+  requestInProgress=true;
+  operationVersion++;
+  const submit=form.querySelector('button[type="submit"],button:not([type])');
+  const original=submit.textContent;
+  submit.disabled=true;
+  submit.textContent='Enviando foto…';
+  try {return (await api('photo',{image:await productPhotoData(file)})).photo;}
+  finally {
+    requestInProgress=false;
+    submit.disabled=false;
+    submit.textContent=original;
+  }
 }

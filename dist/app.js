@@ -55,6 +55,7 @@ function normalize(saved) {
   saved.tasks ??= [];
   saved.workNext ??= 1;
   saved.repasses ??= [];
+  saved.projectPhotos ??= [];
   saved.products = saved.products.map(product => {
     const example = !hosted && initial.products.find(item => item.id===product.id);
     return {cost:example?.cost ?? null,stock:example?.stock ?? 0,...product};
@@ -145,6 +146,16 @@ function menuProducts() {
       <div class="row spread"><span class="money">${money(product.price)}</span><button data-add="${product.id}" ${state.cashOpen && product.active && available(product)>(cart[product.id]||0)?'':'disabled'} aria-label="${product.active && available(product)?'Adicionar ':'Esgotado: '}${escape(product.name)}">${product.active && available(product)?'Adicionar':'Esgotado'}</button></div>
     </article>`).join('')}</div></section>`).join('');
 }
+function projectCard() {
+  const pictures=state.projectPhotos;
+  const picture=({photo,caption})=>`<figure><img src="${escape(photo)}" alt="${escape(caption||'Registro do Mercado Solidário')}" loading="lazy" decoding="async">
+    ${caption?`<figcaption>${escape(caption)}</figcaption>`:''}</figure>`;
+  return `<section class="card project-card" aria-labelledby="project-title"><div>
+    <h2 id="project-title">Conheça o Mercado Solidário</h2>
+    <p>O Mercado Solidário cuida de famílias da nossa comunidade. A cantina apoia esse trabalho realizado pela Associação Beneficente Vem pra Casa.</p>
+    </div>${pictures.length?picture(pictures[0]):''}
+    ${pictures.length>1?`<details><summary>Ver mais fotos do projeto</summary><div class="project-gallery">${pictures.slice(1).map(picture).join('')}</div></details>`:''}</section>`;
+}
 function menu() {
   const items = selected();
   const order = hosted?activeReceipt:[state,...state.closes].flatMap(event=>event.orders).find(item=>item.id===latest);
@@ -164,6 +175,7 @@ function menu() {
     <label>Telefone com DDD<input name="phone" type="tel" autocomplete="tel" required maxlength="24" value="${escape(customerDraft.phone)}"></label>
     <small class="muted">A cantina usa seu nome e telefone para identificar o pedido e entrar em contato.${hosted?'':' Na demonstração, use dados fictícios.'}</small>
     <button>Enviar pedido</button></form>` : !state.cashOpen ? '<p class="notice">A cantina recebe pedidos quando o caixa está aberto.</p>' : ''}</aside></div>
+  ${projectCard()}
   ${items.length && state.cashOpen ? `<div class="mobile-order-bar"><span>${quantity} ${quantity===1?'item':'itens'} <strong>${money(subtotal(items))}</strong></span><a href="#cardapio" data-jump-order>Ver pedido</a></div>` : ''}`;
 }
 const finalOrder = order => ['Entregue','Cancelado','Estornado'].includes(order.status);
@@ -417,6 +429,12 @@ document.addEventListener('click',event=>{
     app.querySelector(volunteerPreview?'[data-exit-volunteer-preview]':'[data-volunteer-preview]')?.focus();
     return;
   }
+  if ('removeProjectPhoto' in data && canManage()) {
+    state=read();
+    state.projectPhotos=state.projectPhotos.filter(item=>item.photo!==data.removeProjectPhoto);
+    save();
+    return;
+  }
   if ('categoryJump' in data) {
     const heading=document.getElementById('menu-category-'+data.categoryJump);
     heading?.scrollIntoView({block:'start'});
@@ -516,6 +534,17 @@ app.addEventListener('submit',async event=>{
     if (await onlineAction('team',{email:value('email'),role:value('role')})) await refreshAdmin();
     return;
   }
+  if (hosted && form.id==='project-photo' && canManage()) {
+    const file=fields.get('photo');
+    if (!file?.size||state.projectPhotos.length>=3||requestInProgress) return;
+    try {
+      const photo=await uploadSelectedPhoto(form,file);
+      if (state.projectPhotos.some(item=>item.photo===photo)) return window.alert('Essa foto já está na galeria.');
+      state.projectPhotos.push({photo,caption:value('caption')});
+      return save();
+    } catch (error) {window.alert(error.message);}
+    return;
+  }
   if (hosted && form.id==='restore-backup') {
     try {
       const file=fields.get('file');
@@ -587,22 +616,8 @@ app.addEventListener('submit',async event=>{
       if (photoInputs.has('removePhoto')) fields.photo=null;
       if (file?.size) {
         if (requestInProgress) return;
-        requestInProgress=true;
-        operationVersion++;
-        const submit=form.querySelector('button[type="submit"],button:not([type])');
-        submit.disabled=true;
-        const original=submit.textContent;
-        submit.textContent='Enviando foto…';
-        try {
-          fields.photo=(await api('photo',{image:await productPhotoData(file)})).photo;
-        } catch (error) {
-          window.alert(error.message);
-          return;
-        } finally {
-          requestInProgress=false;
-          submit.disabled=false;
-          submit.textContent=original;
-        }
+        try {fields.photo=await uploadSelectedPhoto(form,file);}
+        catch (error) {window.alert(error.message);return;}
       }
     }
     if (existing) Object.assign(existing,fields);
