@@ -118,11 +118,12 @@ async function beginOnline() {
         nav.hidden=true;
         document.body.classList.add('customer-site');
         appHeader.innerHTML='<a class="brand" href="/"><img src="/logo-mercado-transparente.png" alt="Cantina Mercado Solidário"></a>';
-        app.innerHTML=`<article class="card"><h1>Painel da equipe</h1>
+        app.innerHTML=`<article class="card login-card" aria-labelledby="login-title"><h1 id="login-title">Login da equipe</h1>
           <p>${profile.signedIn?'Sua conta ainda não está autorizada. Fale com a gestão da cantina.':'Entre com a conta autorizada pela gestão da cantina.'}</p>
           <form id="login" class="order-form"><label>E-mail<input name="email" type="email" autocomplete="username" required></label>
           <label>Senha<input name="password" type="password" autocomplete="current-password" required></label>
-          <button>Entrar</button><span role="status"></span></form></article>`;
+          <button>Entrar</button><span role="status"></span></form>
+          <a class="login-back" href="/">Voltar ao cardápio</a></article>`;
         return;
       }
       if (!canManage()) for (const link of nav.querySelectorAll('[data-route]')) {
