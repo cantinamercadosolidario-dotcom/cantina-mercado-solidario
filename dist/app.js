@@ -149,7 +149,7 @@ function menuProducts() {
     ${products.map(product=>`<article class="card product-card" data-search-product="${productSearchText(product)}">
       ${productPhoto(product,key)}
       <h4>${escape(product.name)}</h4>
-      <div class="row spread"><span class="money">${money(product.price)}</span><button data-add="${product.id}" ${state.cashOpen && product.active && available(product)>(cart[product.id]||0)?'':'disabled'} aria-label="${product.active && available(product)?'Adicionar ':'Esgotado: '}${escape(product.name)}">${product.active && available(product)?'Adicionar':'Esgotado'}</button></div>
+      <div class="row spread"><span class="money">${money(product.price)}</span><button data-add="${product.id}" ${state.cashOpen && product.active && available(product)>(cart[product.id]||0)&&(cart[product.id]||0)<99?'':'disabled'} aria-label="${product.active && available(product)?'Adicionar ':'Esgotado: '}${escape(product.name)}">${product.active && available(product)?'Adicionar':'Esgotado'}</button></div>
     </article>`).join('')}</div></section>`).join('');
 }
 let projectOpen=false;
@@ -166,23 +166,45 @@ function projectCard() {
         ${caption?`<figcaption>${escape(caption)}</figcaption>`:''}</figure>`).join('')}</div>`:''}
     </div></details>`;
 }
+const receiptDirections=new Map([
+  ['Aguardando pagamento','Pague no balcão informando esta senha.'],
+  ['Em preparo','Pagamento registrado. Seu pedido está sendo preparado.'],
+  ['Pronto','Seu pedido está pronto. Informe a senha no balcão para retirar.'],
+  ['Entregue','Seu pedido foi entregue. Obrigado por apoiar a cantina!'],
+  ['Cancelado','Seu pedido foi cancelado. Se precisar, fale com a cantina.'],
+  ['Estornado','O pagamento foi estornado. Se precisar, fale com a cantina.']
+]);
+function customerReceipt(order) {
+  const status=order.status==='Pronto'?'Pronto para retirar':order.status;
+  return `<section class="notice customer-receipt" id="pedido-recebido" tabindex="-1" aria-labelledby="receipt-heading">
+    <h3 id="receipt-heading">Pedido <strong>${number(order)}</strong></h3>
+    <div role="status"><span class="order-status ${orderStatusClass.get(order.status)||''}">${escape(status)}</span>
+      <p>${escape(receiptDirections.get(order.status)||'Confira seu pedido no balcão.')}</p></div>
+    <p class="muted">${order.items.map(item=>`${item.qty} × ${escape(item.name)}`).join(' · ')} · <strong>${money(subtotal(order.items))}</strong></p>
+  </section>`;
+}
 function menu() {
   const items = selected();
   const order = hosted?activeReceipt:[state,...state.closes].flatMap(event=>event.orders).find(item=>item.id===latest);
   const quantity=items.reduce((sum,item)=>sum+item.qty,0);
-  return `<section class="hero menu-hero"><p class="eyebrow">${state.cashOpen?'Cantina aberta':'Cantina fechada'}${hosted?'':' · Demonstração'}</p><h1>O que vamos pedir?</h1><p>Escolha no cardápio e pague no balcão com a senha do pedido.</p></section>
+  return `<section class="hero menu-hero"><p class="eyebrow">${state.cashOpen?'Cantina aberta':'Cantina fechada'}${hosted?'':' · Demonstração'}</p><h1>O que vamos pedir?</h1><p>${state.cashOpen?'Escolha no cardápio e pague no balcão com a senha do pedido.':'Você pode consultar o cardápio. Os pedidos abrem quando a cantina iniciar o atendimento.'}</p></section>
   ${projectCard()}
-  <div class="grid menu-layout"><section><h2>Cardápio</h2>${menuProducts()}</section><aside class="card order-summary" id="seu-pedido"><h2>Seu pedido</h2>
-  ${order ? `<div class="notice" role="status"><strong>${number(order)}</strong> · ${order.status}<br>${order.status==='Aguardando pagamento'?'Informe a senha no balcão.':''}</div>
-  ${order.status!=='Cancelado'?'<blockquote class="order-verse">“Todas as vossas coisas sejam feitas com amor.” <span>1 Coríntios 16:14</span></blockquote>':''}` : ''}
-  ${items.map(item => `<p class="row spread"><span>${item.qty} × ${escape(item.name)}</span><button class="alt" data-remove="${item.id}" aria-label="Remover uma unidade de ${escape(item.name)}">−</button></p>`).join('') || '<p class="muted">Adicione itens do cardápio.</p>'}
-  <p class="row spread"><strong>Total</strong><strong>${money(subtotal(items))}</strong></p>
+  <div class="grid menu-layout"><section><h2>Cardápio</h2>${menuProducts()}</section><aside class="card order-summary" id="seu-pedido" tabindex="-1"><h2>Seu pedido</h2>
+  ${order?customerReceipt(order):''}
+  ${order&&order.status!=='Cancelado'?'<blockquote class="order-verse">“Todas as vossas coisas sejam feitas com amor.” <span>1 Coríntios 16:14</span></blockquote>':''}
+  ${items.length&&order?'<h3>Novo pedido</h3>':''}
+  ${items.map(item => `<div class="row spread order-cart-line"><span>${item.qty} × ${escape(item.name)}</span>
+    <div class="row"><button class="alt" type="button" data-remove="${item.id}" aria-label="Remover uma unidade de ${escape(item.name)}">−</button>
+    <button class="alt" type="button" data-add="${item.id}" ${state.cashOpen&&available(state.products.find(product=>product.id===item.id))>item.qty&&item.qty<99?'':'disabled'} aria-label="Acrescentar uma unidade de ${escape(item.name)}">+</button></div></div>`).join('') || (order?'':'<p class="muted">Adicione itens do cardápio.</p>')}
+  ${items.length||!order?`<p class="row spread"><strong>Total</strong><strong>${money(subtotal(items))}</strong></p>`: ''}
   ${state.cashOpen && items.length ? `<form id="customer-order" class="order-form">
     <label>Seu nome<input name="customerName" autocomplete="name" required maxlength="80" value="${escape(customerDraft.name)}"></label>
     <label>Telefone com DDD<input name="phone" type="tel" autocomplete="tel" required maxlength="24" value="${escape(customerDraft.phone)}"></label>
     <small class="muted">A cantina usa seu nome e telefone para identificar o pedido e entrar em contato.${hosted?'':' Na demonstração, use dados fictícios.'}</small>
     <button>Enviar pedido</button></form>` : !state.cashOpen ? '<p class="notice">A cantina recebe pedidos quando o caixa está aberto.</p>' : ''}</aside></div>
-  ${items.length && state.cashOpen ? `<div class="mobile-order-bar"><span>${quantity} ${quantity===1?'item':'itens'} <strong>${money(subtotal(items))}</strong></span><a href="#cardapio" data-jump-order>Ver pedido</a></div>` : ''}`;
+  ${items.length||order&&!finalOrder(order)?`<div class="mobile-order-bar">
+    <a href="#seu-pedido" data-jump-order><span>${items.length?'Ver pedido':'Acompanhar pedido'}</span>
+      <strong>${items.length?`${quantity} ${quantity===1?'item':'itens'} · ${money(subtotal(items))}`:'Senha '+number(order)}</strong></a></div>`:''}`;
 }
 const finalOrder = order => ['Entregue','Cancelado','Estornado'].includes(order.status);
 function applyOrderSearch() {
@@ -559,8 +581,9 @@ function render() {
 document.addEventListener('click',event=>{
   if (event.target.closest('[data-jump-order]')) {
     event.preventDefault();
-    document.querySelector('#seu-pedido')?.scrollIntoView({block:'start'});
-    document.querySelector('#seu-pedido input')?.focus({preventScroll:true});
+    const summary=document.querySelector('#seu-pedido');
+    summary?.scrollIntoView({block:'start'});
+    summary?.focus({preventScroll:true});
     return;
   }
   const button = event.target.closest('button');
@@ -607,7 +630,8 @@ document.addEventListener('click',event=>{
     const id=data.add||data.remove;
     cart[id]=(cart[id]||0)+(data.add?1:-1);
     render();
-    app.querySelector(`[data-${data.add?'add':'remove'}="${id}"]:not(:disabled)`)?.focus({preventScroll:true});
+    const scope=button.closest('#seu-pedido')?app.querySelector('#seu-pedido'):app;
+    (scope.querySelector(`[data-${data.add?'add':'remove'}="${id}"]:not(:disabled)`)||app.querySelector('#seu-pedido'))?.focus({preventScroll:true});
   }
   if (data.receive || data.cancelPurchase || data.updateTask) {
     state=read();
@@ -679,7 +703,14 @@ app.addEventListener('submit',async event=>{
     sessionStorage.setItem(receiptKey,receiptToken);
     sessionStorage.setItem('cantina-pending-receipt',receiptToken);
     const ok=await onlineAction('order',{name:value('customerName'),phone:value('phone'),token:receiptToken,items:selected().map(({id,qty})=>({id,qty}))});
-    if (ok) {cart={};sessionStorage.removeItem('cantina-pending-receipt');render();}
+    if (ok) {
+      cart={};
+      sessionStorage.removeItem('cantina-pending-receipt');
+      render();
+      const receipt=app.querySelector('#pedido-recebido');
+      receipt?.scrollIntoView({block:'start'});
+      receipt?.focus({preventScroll:true});
+    }
     return;
   }
   if (hosted && form.dataset.addOrderItem) {

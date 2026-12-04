@@ -71,7 +71,8 @@ tbody tr:last-child td,tbody tr:last-child th{border-bottom:0}
   .panel-heading .export-bar{width:100%}
   .product-card button{flex:none}
   .is-cardapio .mobile-order-bar{position:fixed;left:0;right:0;bottom:0;margin:0}
-  .is-cardapio:has(.mobile-order-bar) .app-footer{margin-bottom:80px}
+  .is-cardapio .mobile-order-bar a{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%}
+  .is-cardapio:has(.mobile-order-bar) .app-footer{margin-bottom:calc(80px + env(safe-area-inset-bottom))}
 }
 .menu-address{margin-top:14px;max-width:35rem}
 .menu-address input{max-width:none;width:100%}
@@ -192,3 +193,9 @@ button:focus-visible,.contact-link:focus-visible,.secondary-link:focus-visible{o
 .order-item-editor summary{display:inline-flex;align-items:center;min-height:42px;padding:8px 12px;border:1px solid #e4dbc7;border-radius:10px;background:#fffefa;font-weight:700;cursor:pointer}
 .order-item-editor[open] summary{margin-bottom:8px}
 .order-item-editor input{width:96px}
+.customer-receipt{scroll-margin-top:12px;margin-bottom:16px}
+.customer-receipt h3{margin:0 0 8px}
+.customer-receipt h3 strong{font-size:1.45em}
+.customer-receipt p{margin:8px 0 0}
+.order-cart-line{padding:8px 0;border-bottom:1px solid var(--subtle)}
+.order-cart-line button{min-width:44px;padding:6px 10px}
