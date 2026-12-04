@@ -139,3 +139,12 @@ body::after{
 .menu-category{margin-bottom:20px}
 .menu-category h3{scroll-margin-top:16px;margin-bottom:10px;font-size:1.15rem}
 .product-card h4{font-size:1.05rem;margin:0 0 10px}
+
+.product-photo{margin:0 0 11px;position:relative;aspect-ratio:4/3;overflow:hidden;border-radius:10px;background:#f8edd0}
+.product-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.product-photo figcaption{position:absolute;bottom:6px;right:6px;padding:3px 7px;border-radius:6px;color:#3c3325;background:#fffaf0e8;font-size:.68rem}
+.remove-photo{display:flex;align-items:center;gap:6px}
+.remove-photo input{min-height:auto}
+.product-search{margin:0 0 13px;max-width:28rem}
+.product-search input{width:100%;max-width:none}
+.stock-warning p{margin:5px 0 0}

@@ -14,7 +14,9 @@ let cart = {};
 let latest;
 let customerDraft={name:'',phone:''};
 let queueFilter='abertas';
+let volunteerPreview=false;
 let counterAttempt;
+const productSearch={cardapio:'',estoque:''};
 const routes = new Map([
   ['#cardapio',null],['#dashboard','Dashboard'],['#pedidos','Pedidos'],
   ['#estoque','Produtos'],['#financeiro','Financeiro'],['#caixa','Caixa'],['#clientes','Clientes'],
@@ -23,7 +25,7 @@ const routes = new Map([
 function currentRoute() {
   if (hosted) {
     if (!teamPage) return '#cardapio';
-    if (!canManage()) return '#pedidos';
+    if (!canManage()||volunteerPreview) return '#pedidos';
     if (!routes.get(location.hash)) return location.hash==='#painel'?'#pedidos':'#dashboard';
   }
   if (location.hash==='#painel') return '#pedidos';
@@ -78,10 +80,38 @@ function selected() {
     .map(product => ({...product,qty:Math.min(cart[product.id],available(product))}));
 }
 const menuCategories=['Refrigerantes','Lanches','Chocolates','Chicletes','Salgados','Doces','Bebidas','Outros'];
-const categorySymbols=new Map([['refrigerantes','🥤'],['lanches','🥪'],['chocolates','🍫'],['chicletes','🍬'],
-  ['salgados','🥐'],['doces','🍰'],['bebidas','🥤']]);
 const categoryName=product=>product.category?.trim()||'Outros';
 const categoryKey=name=>name.trim().toLocaleLowerCase('pt-BR');
+const searchKey=value=>categoryKey(value).normalize('NFD').replace(/\p{Diacritic}/gu,'');
+function searchProducts(kind) {
+  return `<label class="product-search">Buscar produto<input type="search" data-product-search="${kind}" value="${escape(productSearch[kind])}" placeholder="Nome ou categoria" maxlength="80"></label>
+    <p class="card muted" data-search-empty role="status" hidden>Nenhum produto encontrado.</p>`;
+}
+function applyProductSearch(input) {
+  const terms=searchKey(input.value).split(/\s+/).filter(Boolean);
+  let visible=0;
+  for (const item of app.querySelectorAll('[data-search-product]')) {
+    const haystack=searchKey(item.dataset.searchProduct);
+    item.hidden=!terms.every(term=>haystack.includes(term));
+    if (!item.hidden) visible++;
+  }
+  for (const section of app.querySelectorAll('.menu-category')) section.hidden=!section.querySelector('[data-search-product]:not([hidden])');
+  for (const link of app.querySelectorAll('[data-category-jump]')) {
+    link.hidden=Boolean(document.getElementById('menu-category-'+link.dataset.categoryJump)?.parentElement.hidden);
+  }
+  const shortcuts=app.querySelector('.category-shortcuts');
+  if (shortcuts) shortcuts.hidden=!shortcuts.querySelector('button:not([hidden])');
+  app.querySelector('[data-search-empty]').hidden=visible>0;
+}
+const productSearchText=product=>escape(product.name+' '+categoryName(product));
+const lowStockProducts=()=>state.products.filter(product=>product.active && available(product)<=5);
+function stockWarning() {
+  const low=lowStockProducts();
+  if (!low.length) return '';
+  return `<aside class="notice stock-warning"><strong>Estoque baixo</strong>
+    <p>${low.slice(0,6).map(product=>`${escape(product.name)} · ${available(product)} disponíveis`).join(' | ')}
+    ${low.length>6?` · +${low.length-6} produtos`:''}</p></aside>`;
+}
 function categorizeProducts() {
   const groups=new Map();
   for (const product of state.products) {
@@ -92,16 +122,25 @@ function categorizeProducts() {
   }
   return [...groups.values()];
 }
+const examplePhotos=new Map([['refrigerantes','refrigerante'],['refrigerante','refrigerante'],['bebidas','refrigerante'],
+  ['lanches','lanche'],['lanche','lanche'],['chocolates','chocolate'],['chocolate','chocolate'],
+  ['chicletes','chiclete'],['chiclete','chiclete'],['salgados','salgado']]);
+function productPhoto(product,key) {
+  const name=searchKey(product.name);
+  const example=name.includes('pao de queijo')?'pao-de-queijo':examplePhotos.get(key)||'salgado';
+  return `<figure class="product-photo"><img src="${escape(product.photo||'/produtos/'+example+'.webp')}" alt="" loading="lazy" decoding="async">
+    ${product.photo?'':'<figcaption>Imagem ilustrativa</figcaption>'}</figure>`;
+}
 function menuProducts() {
   const groups=categorizeProducts();
   if (!groups.length) return '<p class="card muted">O cardápio ainda está sendo preparado.</p>';
   const shortcuts=groups.length>1?`<nav class="category-shortcuts" aria-label="Categorias do cardápio">
     ${groups.map(({name},index)=>`<button class="alt" type="button" data-category-jump="${index}">${escape(name)}</button>`).join('')}
   </nav>`:'';
-  return shortcuts+groups.map(({name,key,products},index)=>`<section class="menu-category" aria-labelledby="menu-category-${index}">
+  return searchProducts('cardapio')+shortcuts+groups.map(({name,key,products},index)=>`<section class="menu-category" aria-labelledby="menu-category-${index}">
     <h3 id="menu-category-${index}" tabindex="-1">${escape(name)}</h3><div class="cards">
-    ${products.map(product=>`<article class="card product-card">
-      <div class="symbol" aria-hidden="true">${categorySymbols.get(key)||'🍴'}</div>
+    ${products.map(product=>`<article class="card product-card" data-search-product="${productSearchText(product)}">
+      ${productPhoto(product,key)}
       <h4>${escape(product.name)}</h4>
       <div class="row spread"><span class="money">${money(product.price)}</span><button data-add="${product.id}" ${state.cashOpen && product.active && available(product)>(cart[product.id]||0)?'':'disabled'} aria-label="${product.active && available(product)?'Adicionar ':'Esgotado: '}${escape(product.name)}">${product.active && available(product)?'Adicionar':'Esgotado'}</button></div>
     </article>`).join('')}</div></section>`).join('');
@@ -136,7 +175,7 @@ function queue() {
     <p class="muted">${state.cashOpen?`Caixa aberto · ${escape(state.event)}`:'Caixa fechado'}</p></div>
     <div class="row" aria-label="Filtrar comandas"><button type="button" data-queue-filter="abertas" aria-pressed="${queueFilter==='abertas'}">Abertas · ${open.length}</button>
     <button type="button" data-queue-filter="finalizadas" aria-pressed="${queueFilter==='finalizadas'}">Finalizadas · ${closed.length}</button></div></div>`;
-  return switcher+counterForm()+(display.map(order => `<article class="card queue-card">
+  return switcher+stockWarning()+counterForm()+(display.map(order => `<article class="card queue-card">
     <div class="row spread"><h3 class="order-id">${number(order)} <span class="order-status ${order.status==='Estornado'?'is-refunded':order.method?'is-paid':''}">${order.status}</span></h3><strong>${money(subtotal(order.items))}</strong></div>
     <p>${order.items.map(item => `${item.qty} × ${escape(item.name)}`).join(' · ')}</p>
     ${order.customerName ? `<p>Cliente: ${escape(order.customerName)}</p>` : ''}
@@ -144,7 +183,7 @@ function queue() {
     ${order.status==='Aguardando pagamento' ? `<form data-pay="${order.id}"><label>Forma de pagamento<select name="method" required><option value="">Selecione</option>${methods.map(method => `<option>${method}</option>`).join('')}</select></label>
     ${hosted?'':'<label>Recebido por<input name="operator" maxlength="80" autocomplete="name" required></label>'}
     <label>Observação (opcional)<input name="paymentNote" maxlength="120"></label><button>Fechar comanda</button><button class="alt" type="button" data-cancel="${order.id}">Cancelar pedido</button></form>` : ''}
-    ${hosted&&canManage()&&order.method&&order.status!=='Estornado'?`<details><summary>Estornar venda</summary><form data-refund="${order.id}"><label>Motivo<input name="reason" maxlength="120" required></label><label><input type="checkbox" name="restock"> Devolver ao estoque</label><button type="submit" class="alt">Confirmar estorno</button></form></details>`:''}
+    ${hosted&&canManage()&&!volunteerPreview&&order.method&&order.status!=='Estornado'?`<details><summary>Estornar venda</summary><form data-refund="${order.id}"><label>Motivo<input name="reason" maxlength="120" required></label><label><input type="checkbox" name="restock"> Devolver ao estoque</label><button type="submit" class="alt">Confirmar estorno</button></form></details>`:''}
     ${['Em preparo','Pronto'].includes(order.status) ? `<button data-next="${order.id}">${order.status==='Pronto'?'Marcar como entregue':'Marcar como pronto'}</button>` : ''}
   </article>`).join('') || `<p class="card muted">${queueFilter==='finalizadas'?'Nenhuma comanda finalizada neste caixa.':'Nenhuma comanda em aberto.'}</p>`);
 }
@@ -154,7 +193,9 @@ function productFields(product={}) {
   <label>Categoria<input name="category" list="product-categories" maxlength="40" required placeholder="Ex.: Lanches" value="${escape(product.category||'')}"></label>
   <label>Preço de venda (R$)<input name="price" type="number" min=".01" max="9999" step=".01" required value="${amount(product.price)}"></label>
   <label>Custo unitário (R$)<input name="cost" type="number" min="0" max="9999" step=".01" required value="${amount(product.cost)}"></label>
-  <label>Estoque físico<input name="stock" type="number" min="${reserved(product.id)}" max="99999" step="1" required value="${product.stock ?? 0}"></label>`;
+  <label>Estoque físico<input name="stock" type="number" min="${reserved(product.id)}" max="99999" step="1" required value="${product.stock ?? 0}"></label>
+  ${hosted?`<label>Foto do produto<input name="photo" type="file" accept="image/*"></label>
+    ${product.photo?`<label class="remove-photo"><input name="removePhoto" type="checkbox"> Remover foto atual</label>`:''}`:''}`;
 }
 function products() {
   const suggestions=new Map(menuCategories.map(name=>[categoryKey(name),name]));
@@ -162,7 +203,8 @@ function products() {
   return `<datalist id="product-categories">${[...suggestions.values()].map(name=>`<option value="${escape(name)}"></option>`).join('')}</datalist>
     <p class="muted">Pedidos aguardando pagamento reservam unidades. Ao confirmar o pagamento, as unidades saem do estoque físico.</p>
     <article class="card"><h2>Novo produto</h2><p class="muted">Escolha uma categoria sugerida ou digite uma nova.</p><form id="product">${productFields()}<button>Cadastrar</button></form></article>` +
-    state.products.map(product => `<article class="card"><h3>${escape(product.name)}</h3>
+    stockWarning()+(state.products.length?searchProducts('estoque'):'')+
+    state.products.map(product => `<article class="card" data-search-product="${productSearchText(product)}"><h3>${escape(product.name)}</h3>
       <p>${available(product)} disponíveis · ${reserved(product.id)} reservadas · ${product.active?'À venda':'Venda pausada'}</p>
       <form data-product="${product.id}">${productFields(product)}<button>Salvar produto</button><button type="button" class="alt" data-toggle="${product.id}">${product.active?'Pausar venda':'Disponibilizar'}</button></form></article>`).join('');
 }
@@ -207,7 +249,7 @@ function productReport(orders,expenses) {
 function dashboard() {
   const all=[state,...state.closes];
   const r=report(all.flatMap(event=>event.orders),all.flatMap(event=>event.expenses));
-  const low=state.products.filter(product=>product.active && available(product)<=5);
+  const low=lowStockProducts();
   const pending=state.orders.filter(order=>order.status==='Aguardando pagamento');
   return `<div class="card queue-overview"><div><h2>${state.cashOpen?'Caixa aberto':'Caixa fechado'}</h2>
   <p class="muted">${state.cashOpen?escape(state.event):'Cadastre produtos e abra o caixa antes de começar o atendimento.'}</p></div>
@@ -336,6 +378,7 @@ function render() {
   view=tab?'painel':'cardapio';
   document.body.classList.toggle('is-cardapio',view==='cardapio');
   for (const link of document.querySelectorAll('[data-route]')) {
+    if (hosted&&teamPage) link.hidden=(volunteerPreview||!canManage())&&link.hash!=='#pedidos';
     if (link.hash===currentRoute()) link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
   }
@@ -344,9 +387,17 @@ function render() {
   if (badge) {badge.hidden=!pending;
   badge.textContent=String(pending);
   badge.setAttribute('aria-label',pending+' aguardando pagamento');}
-  const exportButtons = hosted && (tab==='Administração'||teamPage&&!canManage())?'':`<div class="row export-bar"><button class="alt" data-export="pdf">Exportar PDF</button>${view==='painel' && tab==='Financeiro'?'<button data-export="xlsx">Exportar planilha (.xlsx)</button>':''}<span class="export-status" role="status"></span></div>`;
+  const exportButtons = hosted && (tab==='Administração'||teamPage&&(!canManage()||volunteerPreview))?'':`<div class="row export-bar"><button class="alt" data-export="pdf">Exportar PDF</button>${view==='painel' && tab==='Financeiro'?'<button data-export="xlsx">Exportar planilha (.xlsx)</button>':''}<span class="export-status" role="status"></span></div>`;
   app.innerHTML = view==='cardapio' ? menu()+exportButtons :
-    `<section class="hero panel-heading"><div><p class="eyebrow">Painel da equipe${hosted?'':' · Demonstração'}</p><h1>${labels[tab]}</h1><p>${hosted?escape(profile.name||'Equipe'):'Dados deste navegador'}</p></div>${exportButtons}</section>${sections[tab]()}`;
+    `<section class="hero panel-heading"><div><p class="eyebrow">Painel da equipe${hosted?'':' · Demonstração'}</p><h1>${labels[tab]}</h1><p>${volunteerPreview?'Prévia do voluntário':hosted?escape(profile.name||'Equipe'):'Dados deste navegador'}</p></div>
+    <div class="row">${hosted&&canManage()&&!volunteerPreview?'<button class="alt" type="button" data-volunteer-preview>Ver como voluntário</button>':''}${exportButtons}</div></section>
+    ${volunteerPreview?'<aside class="notice row spread"><span>Prévia de visualização. Ações de atendimento desativadas.</span><button type="button" data-exit-volunteer-preview>Voltar à gestão</button></aside>':''}
+    ${sections[tab]()}`;
+  if (volunteerPreview) {
+    for (const control of app.querySelectorAll('.queue-card button,.queue-card input,.queue-card select,.counter-card button,.counter-card input,.counter-card select')) control.disabled=true;
+  }
+  const search=app.querySelector('[data-product-search]');
+  if (search) applyProductSearch(search);
 }
 document.addEventListener('click',event=>{
   if (event.target.closest('[data-jump-order]')) {
@@ -358,6 +409,14 @@ document.addEventListener('click',event=>{
   const button = event.target.closest('button');
   if (!button) return;
   const data = button.dataset;
+  if ('volunteerPreview' in data || 'exitVolunteerPreview' in data) {
+    if (!hosted||!teamPage||!canManage()) return;
+    volunteerPreview='volunteerPreview' in data;
+    queueFilter='abertas';
+    render();
+    app.querySelector(volunteerPreview?'[data-exit-volunteer-preview]':'[data-volunteer-preview]')?.focus();
+    return;
+  }
   if ('categoryJump' in data) {
     const heading=document.getElementById('menu-category-'+data.categoryJump);
     heading?.scrollIntoView({block:'start'});
@@ -413,6 +472,12 @@ document.addEventListener('click',event=>{
   }
 });
 app.addEventListener('input',event=>{
+  const kind=event.target.dataset.productSearch;
+  if (kind) {
+    productSearch[kind]=event.target.value;
+    applyProductSearch(event.target);
+    return;
+  }
   if (event.target.form?.id!=='customer-order') return;
   if (event.target.name==='customerName') customerDraft.name=event.target.value;
   if (event.target.name==='phone') customerDraft.phone=event.target.value;
@@ -422,7 +487,7 @@ app.addEventListener('submit',async event=>{
   const form=event.target;
   const fields=new FormData(form);
   const value=name=>String(fields.get(name)||'').trim();
-  if (form.id==='login') return;
+  if (form.id==='login'||volunteerPreview) return;
   state=read();
   if (hosted && form.id==='customer-order') {
     if (requestInProgress || !state.cashOpen) return;
@@ -515,6 +580,31 @@ app.addEventListener('submit',async event=>{
     const category=value('category').replace(/\s+/g,' ');
     if (!category || category.length>40) return window.alert('Informe uma categoria com até 40 caracteres.');
     const fields={name:value('name'),category,price:Math.round(Number(value('price'))*100),cost:Math.round(Number(value('cost'))*100),stock};
+    if (hosted) {
+      const photoInputs=new FormData(form);
+      const file=photoInputs.get('photo');
+      fields.photo=existing?.photo||null;
+      if (photoInputs.has('removePhoto')) fields.photo=null;
+      if (file?.size) {
+        if (requestInProgress) return;
+        requestInProgress=true;
+        operationVersion++;
+        const submit=form.querySelector('button[type="submit"],button:not([type])');
+        submit.disabled=true;
+        const original=submit.textContent;
+        submit.textContent='Enviando foto…';
+        try {
+          fields.photo=(await api('photo',{image:await productPhotoData(file)})).photo;
+        } catch (error) {
+          window.alert(error.message);
+          return;
+        } finally {
+          requestInProgress=false;
+          submit.disabled=false;
+          submit.textContent=original;
+        }
+      }
+    }
     if (existing) Object.assign(existing,fields);
     else state.products.push({id:Math.max(0,...state.products.map(item=>item.id))+1,...fields,active:true});
   }

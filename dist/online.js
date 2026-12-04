@@ -208,3 +208,27 @@ if (hosted) {
     }
   });
 }
+
+async function productPhotoData(file) {
+  if (file.size>20_000_000) throw new Error('Escolha uma foto com até 20 MB.');
+  const url=URL.createObjectURL(file);
+  try {
+    const image=new Image();
+    image.src=url;
+    try {await image.decode();}
+    catch {throw new Error('Não foi possível abrir a foto. Escolha uma imagem JPG, PNG ou WebP.');}
+    const scale=Math.min(1,850/Math.max(image.naturalWidth,image.naturalHeight));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+    canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+    const ctx=canvas.getContext('2d',{alpha:false});
+    ctx.fillStyle='#fff';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(image,0,0,canvas.width,canvas.height);
+    for (const quality of [.82,.65,.48]) {
+      const encoded=canvas.toDataURL('image/jpeg',quality).split(',')[1];
+      if (encoded?.length<=466660) return encoded;
+    }
+    throw new Error('A foto ficou muito grande. Tente outra imagem.');
+  } finally {URL.revokeObjectURL(url);}
+}

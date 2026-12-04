@@ -36,7 +36,32 @@ function getStore(env) {
     if (response.status===429) checked(false,'Muitas tentativas de login. Aguarde antes de tentar novamente.',429);
     return response.ok?response.json():null;
   }
-  return {rest,auth};
+  const bucket='cantina-produtos';
+  const photoBase=prefix+'/storage/v1/object/public/'+bucket+'/';
+  async function uploadPhoto(data) {
+    const filename=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),
+      byte=>byte.toString(16).padStart(2,'0')).join('')+'.jpg';
+    const storage=(path,options)=>fetch(new URL('/storage/v1/'+path,prefix),{
+      ...options,headers:{apikey:key,Authorization:'Bearer '+key,...options.headers}
+    });
+    const upload=()=>storage('object/'+bucket+'/'+filename,{
+      method:'POST',headers:{'Content-Type':'image/jpeg','Cache-Control':'public, max-age=86400','x-upsert':'true'},body:data
+    });
+    let response=await upload();
+    if (response.status===400 || response.status===404) {
+      // Storage can report a missing bucket as HTTP 400 on object uploads.
+      const bucketResponse=await storage('bucket/'+bucket,{method:'GET'});
+      if (bucketResponse.status===400 || bucketResponse.status===404) {
+        const created=await storage('bucket',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({id:bucket,name:bucket,public:true,allowed_mime_types:['image/jpeg'],file_size_limit:350000})});
+        if (!created.ok && created.status!==409) throw new Error('Supabase Storage bucket '+created.status);
+        response=await upload();
+      }
+    }
+    if (!response.ok) throw new Error('Supabase Storage upload '+response.status);
+    return photoBase+filename;
+  }
+  return {rest,auth,photoBase,uploadPhoto};
 }
 async function identity(request,env,db) {
   const header=request.headers.get('authorization')||'';
@@ -71,8 +96,8 @@ function available(state,id) {
     .flatMap(order=>order.items).filter(item=>item.id===id).reduce((sum,item)=>sum+item.qty,0);
 }
 function menuState(state) {
-  return {...seed,cashOpen:state.cashOpen,products:state.products.map(({id,name,category,price,active})=>
-    ({id,name,category,price,active,stock:Math.max(0,available(state,id))}))};
+  return {...seed,cashOpen:state.cashOpen,products:state.products.map(({id,name,category,price,active,photo})=>
+    ({id,name,category,price,active,photo,stock:Math.max(0,available(state,id))}))};
 }
 function staffState(state) {
   const publicState=menuState(state);
@@ -164,14 +189,15 @@ function change(state,action,args,person) {
 const record = value => value && typeof value==='object' && !Array.isArray(value);
 const text = (value,max) => typeof value==='string' && value.length<=max;
 const cents = value => Number.isSafeInteger(value)&&value>=0&&value<=999999999;
-function validateState(state) {
+function validateState(state,photoBase) {
   const lists=['products','orders','expenses','closes','customers','purchases','tasks','repasses'];
   checked(record(state)&&lists.every(key=>Array.isArray(state[key]))&&typeof state.cashOpen==='boolean'&&
     Number.isSafeInteger(state.next)&&state.next>0&&Number.isSafeInteger(state.workNext)&&state.workNext>0,
     'Formato do arquivo de dados inválido.');
   checked(state.products.every(product=>record(product)&&Number.isSafeInteger(product.id)&&product.id>0&&
     text(product.name,80)&&text(product.category,40)&&cents(product.price)&&product.price>0&&
-    (product.cost==null||cents(product.cost))&&cents(product.stock)&&typeof product.active==='boolean'),
+    (product.cost==null||cents(product.cost))&&cents(product.stock)&&typeof product.active==='boolean'&&
+    (product.photo==null || typeof product.photo==='string' && product.photo.startsWith(photoBase) && /^[a-f0-9]{64}\.jpg$/.test(product.photo.slice(photoBase.length)))),
     'Há produtos inválidos no arquivo.');
   checked(new Set(state.products.map(item=>item.id)).size===state.products.length,'Há produtos duplicados.');
   const orders=new Set();
@@ -234,6 +260,14 @@ async function data(request,env,path) {
   checked(new TextEncoder().encode(body).length<=1_750_000,'Arquivo muito grande.',413);
   const args=JSON.parse(body);
   checked(record(args),'Dados inválidos.');
+  if (path==='/api/photo') {
+    checked(admin,'Acesso restrito à gestão.',403);
+    checked(typeof args.image==='string'&&args.image.length<=466672&&/^[A-Za-z0-9+/]+={0,2}$/.test(args.image),'Foto inválida ou muito grande.');
+    const bytes=Uint8Array.from(atob(args.image),character=>character.charCodeAt(0));
+    checked(bytes.length<=350000&&bytes.length>=32&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255&&
+      bytes.at(-2)===255&&bytes.at(-1)===217,'Use uma imagem JPEG válida.');
+    return send({photo:await db.uploadPhoto(bytes)});
+  }
   if (path==='/api/login') {
     const email=clean(args.email,254).toLowerCase();
     const password=typeof args.password==='string'?args.password:'';
@@ -263,7 +297,7 @@ async function data(request,env,path) {
   if (path==='/api/state') {
     checked(admin,'Acesso restrito à gestão.',403);
     checked(Number.isSafeInteger(args.revision),'Versão inválida.');
-    const next=validateState(args.data);
+    const next=validateState(args.data,db.photoBase);
     const {revision,state}=await current(db);
     checked(revision===args.revision,'Outra pessoa atualizou os dados. Confira a tela e tente novamente.',409);
     if (args.restore===true) {
