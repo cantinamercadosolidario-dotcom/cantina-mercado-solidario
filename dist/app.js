@@ -513,7 +513,7 @@ function render() {
   badge.textContent=String(pending);
   badge.setAttribute('aria-label',pending+' aguardando pagamento');}
   const exportButtons = hosted && (tab==='Administração'||teamPage&&(!canManage()||volunteerPreview))?'':`<div class="row export-bar"><button class="alt" data-export="pdf">Exportar PDF</button>${view==='painel' && tab==='Financeiro'?'<button data-export="xlsx">Exportar planilha (.xlsx)</button>':''}<span class="export-status" role="status"></span></div>`;
-  app.innerHTML = view==='cardapio' ? menu()+exportButtons :
+  app.innerHTML = view==='cardapio' ? menu() :
     `<section class="hero panel-heading"><div><p class="eyebrow">Painel da equipe${hosted?'':' · Demonstração'}</p><h1>${labels[tab]}</h1><p>${volunteerPreview?'Prévia do voluntário':hosted?escape(profile.name||'Equipe'):'Dados deste navegador'}</p></div>
     <div class="row">${hosted&&canManage()&&!volunteerPreview?'<button class="alt" type="button" data-volunteer-preview>Ver como voluntário</button>':''}${exportButtons}</div></section>
     ${volunteerPreview?'<aside class="notice row spread"><span>Prévia de visualização. Ações de atendimento desativadas.</span><button type="button" data-exit-volunteer-preview>Voltar à gestão</button></aside>':''}
