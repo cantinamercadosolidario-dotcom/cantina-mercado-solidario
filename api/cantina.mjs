@@ -200,7 +200,7 @@ function change(state,action,args,person) {
       'A fila está cheia. Aguarde ou fale com a cantina.',409);
     const order={id:state.next++,items:lines(state,args.items),status:'Aguardando pagamento',createdAt:date(),customerName:name,customerPhone:phone,token};
     const customer=state.customers.find(customer=>customer.phone===phone);
-    if (customer) {customer.name=name;customer.orderCount++;}
+    if (customer) {if (!customer.nameVerified) customer.name=name;customer.orderCount++;}
     else state.customers.unshift({name,phone,orderCount:1});
     state.orders.push(order);
     return {reply:publicOrder(order)};
@@ -373,6 +373,29 @@ async function data(request,env,path) {
     checked(args.revision===revision,'Os dados mudaram. Confira os indicadores e tente novamente.',409);
     state.volunteerWidgets=[...new Set(args.widgets)];
     checked(await persist(db,revision,state),'Os dados mudaram. Confira os indicadores e tente novamente.',409);
+    return send({revision:revision+1,data:state});
+  }
+  if (path==='/api/customer-edit') {
+    checked(admin,'Acesso restrito à gestão.',403);
+    const name=clean(args.name,80);
+    const digits=clean(args.phone,25).replace(/\D/g,'');
+    const phone=digits.length===10||digits.length===11?'55'+digits:digits;
+    checked(name&&/^55[1-9]{2}[2-9]\d{7,8}$/.test(phone),'Informe nome e telefone com DDD.');
+    const {revision,state}=await current(db);
+    checked(args.revision===revision,'Os dados mudaram. Confira o cadastro e tente novamente.',409);
+    const source=state.customers.find(customer=>customer.phone===args.original);
+    checked(source,'Cadastro não encontrado.',404);
+    const target=state.customers.find(customer=>customer!==source&&customer.phone===phone);
+    checked(!target||args.merge===true,'Confirme a união dos dois cadastros.',409);
+    if (target) {
+      source.orderCount+=target.orderCount;
+      state.customers=state.customers.filter(customer=>customer!==target);
+    }
+    for (const order of [...state.orders,...state.closes.flatMap(close=>close.orders)]) {
+      if (order.customerPhone===args.original) order.customerPhone=phone;
+    }
+    Object.assign(source,{name,phone,nameVerified:true});
+    checked(await persist(db,revision,state),'Os dados mudaram. Confira o cadastro e tente novamente.',409);
     return send({revision:revision+1,data:state});
   }
   if (path==='/api/state') {

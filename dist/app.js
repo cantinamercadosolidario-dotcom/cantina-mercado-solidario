@@ -470,12 +470,42 @@ function cash() {
     : '<p class="notice">Abra o caixa para registrar vendas e despesas. <a href="#caixa">Ir para Caixa</a></p>'}
     ${closeHistory()}`;
 }
+let customerSearch='';
+const normalizeCustomerSearch=text=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+function applyCustomerSearch() {
+  const query=normalizeCustomerSearch(customerSearch);
+  const digits=query.replace(/\D/g,'');
+  let visible=0;
+  for (const card of app.querySelectorAll('[data-customer-phone]')) {
+    card.hidden=!(normalizeCustomerSearch(card.dataset.customerName).includes(query)||
+      digits&&/^[\d+\s().-]+$/.test(query)&&card.dataset.customerPhone.includes(digits));
+    if (!card.hidden) visible++;
+  }
+  app.querySelector('[data-customer-empty]').hidden=Boolean(visible);
+}
 function customers() {
-  return state.customers.length ? state.customers.map(customer=>`
-    <article class="card row spread"><div><h2>${escape(customer.name)}</h2>
-      <p>+${escape(customer.phone)} · ${customer.orderCount} pedido(s)</p></div>
-      <a class="contact-link" href="https://wa.me/${encodeURIComponent(customer.phone)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir WhatsApp de ${escape(customer.name)}">WhatsApp</a>
-    </article>`).join('') : '<p class="card">Quem fizer um pedido com nome e telefone aparece aqui.</p>';
+  const history=new Map();
+  for (const order of [...state.orders,...state.closes.flatMap(close=>close.orders)]) {
+    if (!order.customerPhone) continue;
+    if (!history.has(order.customerPhone)) history.set(order.customerPhone,[]);
+    history.get(order.customerPhone).push(order);
+  }
+  return `<div class="card"><label>Buscar por nome ou telefone<input type="search" data-customer-search value="${escape(customerSearch)}"></label></div>
+    <p class="card" data-customer-empty hidden>${state.customers.length?'Nenhum cliente encontrado.':'Quem fizer um pedido com nome e telefone aparece aqui.'}</p>`+
+    state.customers.map(customer=>{
+      const orders=(history.get(customer.phone)||[]).sort((a,b)=>(Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0));
+      const last=orders.find(order=>Number.isFinite(Date.parse(order.createdAt)));
+      return `<article class="card" data-customer-name="${escape(customer.name)}" data-customer-phone="${escape(customer.phone)}">
+        <div class="row spread"><div><h2>${escape(customer.name)}</h2>
+          <p>+${escape(customer.phone)} · ${customer.orderCount} pedido(s)</p>
+          <p class="muted">${last?`Último pedido · ${dateLabel(last.createdAt)}`:'Último pedido sem data registrada'}</p></div>
+          <a class="contact-link" href="https://wa.me/${encodeURIComponent(customer.phone)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir WhatsApp de ${escape(customer.name)}">WhatsApp</a></div>
+        <details><summary>Histórico de pedidos</summary>${orders.length?`<ul>${orders.map(order=>`<li><strong>${number(order)}</strong> · ${Number.isFinite(Date.parse(order.createdAt))?dateLabel(order.createdAt):'Sem data'} · ${escape(order.status)} · ${money(subtotal(order.items))}<br>${order.items.map(item=>`${item.qty} × ${escape(item.name)}`).join(' · ')}</li>`).join('')}</ul>`:'<p>Nenhum pedido disponível no histórico.</p>'}</details>
+        ${hosted?`<details><summary>Corrigir cadastro</summary><form data-customer-edit="${escape(customer.phone)}">
+          <label>Nome<input name="name" value="${escape(customer.name)}" maxlength="80" required></label>
+          <label>Telefone com DDD<input type="tel" name="phone" value="+${escape(customer.phone)}" maxlength="25" required></label>
+          <button>Salvar cadastro</button></form></details>`:''}</article>`;
+    }).join('');
 }
 function purchases() {
   const lowStock=state.products.filter(product=>product.active && available(product)<=5);
@@ -522,6 +552,7 @@ function render() {
     for (const control of app.querySelectorAll('.queue-card button,.queue-card input,.queue-card select,.counter-card button,.counter-card input,.counter-card select,#open button,#close button,[data-cash-day]')) control.disabled=true;
   }
   if (tab==='Pedidos') applyOrderSearch();
+  if (tab==='Clientes') applyCustomerSearch();
   const search=app.querySelector('[data-product-search]');
   if (search) applyProductSearch(search);
 }
@@ -614,6 +645,7 @@ document.addEventListener('click',event=>{
 app.addEventListener('toggle',event=>{if(event.target.id==='project-card') projectOpen=event.target.open;},true);
 app.addEventListener('input',event=>{
   if ('orderSearch' in event.target.dataset) {orderSearch=event.target.value;applyOrderSearch();return;}
+  if ('customerSearch' in event.target.dataset) {customerSearch=event.target.value;applyCustomerSearch();return;}
   const kind=event.target.dataset.productSearch;
   if (kind) {
     productSearch[kind]=event.target.value;
@@ -631,6 +663,14 @@ app.addEventListener('submit',async event=>{
   const value=name=>String(fields.get(name)||'').trim();
   if (form.id==='login'||volunteerPreview) return;
   state=read();
+  if (hosted && form.dataset.customerEdit) {
+    const digits=value('phone').replace(/\D/g,'');
+    const phone=digits.length===10||digits.length===11?'55'+digits:digits;
+    const original=form.dataset.customerEdit;
+    const duplicate=state.customers.find(customer=>customer.phone===phone&&customer.phone!==original);
+    if (duplicate&&!confirm(`Unir este cadastro ao de ${duplicate.name}? Os pedidos dos dois ficarão no mesmo histórico.`)) return;
+    return onlineAction('customer-edit',{original,name:value('name'),phone,merge:Boolean(duplicate),revision:serverRevision});
+  }
   if (hosted && form.id==='customer-order') {
     if (requestInProgress || !state.cashOpen) return;
     if (!receiptToken || !sessionStorage.getItem('cantina-pending-receipt')) {

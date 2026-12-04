@@ -116,11 +116,11 @@ async function beginOnline() {
     await refreshOnline();
     render();
     setInterval(async()=>{
-      const searchSelector='[data-order-search],[data-product-search]';
+      const searchSelector='[data-order-search],[data-product-search],[data-customer-search]';
       const active=document.activeElement;
       const editingSearch=active?.matches(searchSelector);
       if (requestInProgress||refreshInProgress||document.hidden||
-          (!editingSearch&&active?.matches('input,select,textarea,button'))||app.querySelector('details[open]:has(form)')) return;
+          (!editingSearch&&active?.matches('input,select,textarea,button'))||app.querySelector('details[open]:has(form),[data-customer-phone] details[open]')) return;
       refreshInProgress=true;
       const expectedVersion=operationVersion;
       try {
