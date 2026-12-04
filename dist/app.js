@@ -77,6 +77,35 @@ function selected() {
   return state.products.filter(product => product.active && available(product)>0 && cart[product.id]>0)
     .map(product => ({...product,qty:Math.min(cart[product.id],available(product))}));
 }
+const menuCategories=['Refrigerantes','Lanches','Chocolates','Chicletes','Salgados','Doces','Bebidas','Outros'];
+const categorySymbols=new Map([['refrigerantes','🥤'],['lanches','🥪'],['chocolates','🍫'],['chicletes','🍬'],
+  ['salgados','🥐'],['doces','🍰'],['bebidas','🥤']]);
+const categoryName=product=>product.category?.trim()||'Outros';
+const categoryKey=name=>name.trim().toLocaleLowerCase('pt-BR');
+function categorizeProducts() {
+  const groups=new Map();
+  for (const product of state.products) {
+    const name=categoryName(product);
+    const key=categoryKey(name);
+    if (!groups.has(key)) groups.set(key,{name,key,products:[]});
+    groups.get(key).products.push(product);
+  }
+  return [...groups.values()];
+}
+function menuProducts() {
+  const groups=categorizeProducts();
+  if (!groups.length) return '<p class="card muted">O cardápio ainda está sendo preparado.</p>';
+  const shortcuts=groups.length>1?`<nav class="category-shortcuts" aria-label="Categorias do cardápio">
+    ${groups.map(({name},index)=>`<button class="alt" type="button" data-category-jump="${index}">${escape(name)}</button>`).join('')}
+  </nav>`:'';
+  return shortcuts+groups.map(({name,key,products},index)=>`<section class="menu-category" aria-labelledby="menu-category-${index}">
+    <h3 id="menu-category-${index}" tabindex="-1">${escape(name)}</h3><div class="cards">
+    ${products.map(product=>`<article class="card product-card">
+      <div class="symbol" aria-hidden="true">${categorySymbols.get(key)||'🍴'}</div>
+      <h4>${escape(product.name)}</h4>
+      <div class="row spread"><span class="money">${money(product.price)}</span><button data-add="${product.id}" ${state.cashOpen && product.active && available(product)>(cart[product.id]||0)?'':'disabled'} aria-label="${product.active && available(product)?'Adicionar ':'Esgotado: '}${escape(product.name)}">${product.active && available(product)?'Adicionar':'Esgotado'}</button></div>
+    </article>`).join('')}</div></section>`).join('');
+}
 function menu() {
   const items = selected();
   const order = hosted?activeReceipt:[state,...state.closes].flatMap(event=>event.orders).find(item=>item.id===latest);
@@ -86,11 +115,7 @@ function menu() {
     <p><strong>Essa cantina apoia o Mercado Solidário no cuidado com famílias da nossa comunidade.</strong></p>
     <blockquote>“Há maior felicidade em dar do que em receber.” <span>Atos 20:35</span></blockquote>
   </section>
-  <div class="grid menu-layout"><section><h2>Cardápio</h2><div class="cards">${state.products.map(product => `<article class="card product-card">
-    <div class="symbol" aria-hidden="true">${({Salgados:'🥐',Doces:'🍰',Bebidas:'🥤'})[product.category] || '🍴'}</div>
-    <small class="muted">${escape(product.category)}</small><h3>${escape(product.name)}</h3>
-    <div class="row spread"><span class="money">${money(product.price)}</span><button data-add="${product.id}" ${state.cashOpen && product.active && available(product)>(cart[product.id]||0)?'':'disabled'} aria-label="${product.active && available(product)?'Adicionar ':'Esgotado: '}${escape(product.name)}">${product.active && available(product)?'Adicionar':'Esgotado'}</button></div>
-  </article>`).join('') || '<p class="card muted">O cardápio ainda está sendo preparado.</p>'}</div></section><aside class="card order-summary" id="seu-pedido"><h2>Seu pedido</h2>
+  <div class="grid menu-layout"><section><h2>Cardápio</h2>${menuProducts()}</section><aside class="card order-summary" id="seu-pedido"><h2>Seu pedido</h2>
   ${order ? `<div class="notice" role="status"><strong>${number(order)}</strong> · ${order.status}<br>${order.status==='Aguardando pagamento'?'Informe a senha no balcão.':''}</div>
   ${order.status!=='Cancelado'?'<blockquote class="order-verse">“Todas as vossas coisas sejam feitas com amor.” <span>1 Coríntios 16:14</span></blockquote>':''}` : ''}
   ${items.map(item => `<p class="row spread"><span>${item.qty} × ${escape(item.name)}</span><button class="alt" data-remove="${item.id}" aria-label="Remover uma unidade de ${escape(item.name)}">−</button></p>`).join('') || '<p class="muted">Adicione itens do cardápio.</p>'}
@@ -126,14 +151,17 @@ function queue() {
 function productFields(product={}) {
   const amount = cents => cents == null ? '' : (cents/100).toFixed(2);
   return `<label>Nome<input name="name" required maxlength="80" value="${escape(product.name||'')}"></label>
-  <label>Categoria<select name="category">${['Salgados','Doces','Bebidas','Outros'].map(category=>`<option ${product.category===category?'selected':''}>${category}</option>`).join('')}</select></label>
+  <label>Categoria<input name="category" list="product-categories" maxlength="40" required placeholder="Ex.: Lanches" value="${escape(product.category||'')}"></label>
   <label>Preço de venda (R$)<input name="price" type="number" min=".01" max="9999" step=".01" required value="${amount(product.price)}"></label>
   <label>Custo unitário (R$)<input name="cost" type="number" min="0" max="9999" step=".01" required value="${amount(product.cost)}"></label>
   <label>Estoque físico<input name="stock" type="number" min="${reserved(product.id)}" max="99999" step="1" required value="${product.stock ?? 0}"></label>`;
 }
 function products() {
-  return `<p class="muted">Pedidos aguardando pagamento reservam unidades. Ao confirmar o pagamento, as unidades saem do estoque físico.</p>
-    <article class="card"><h2>Novo produto</h2><form id="product">${productFields()}<button>Cadastrar</button></form></article>` +
+  const suggestions=new Map(menuCategories.map(name=>[categoryKey(name),name]));
+  for (const {key,name} of categorizeProducts()) if (!suggestions.has(key)) suggestions.set(key,name);
+  return `<datalist id="product-categories">${[...suggestions.values()].map(name=>`<option value="${escape(name)}"></option>`).join('')}</datalist>
+    <p class="muted">Pedidos aguardando pagamento reservam unidades. Ao confirmar o pagamento, as unidades saem do estoque físico.</p>
+    <article class="card"><h2>Novo produto</h2><p class="muted">Escolha uma categoria sugerida ou digite uma nova.</p><form id="product">${productFields()}<button>Cadastrar</button></form></article>` +
     state.products.map(product => `<article class="card"><h3>${escape(product.name)}</h3>
       <p>${available(product)} disponíveis · ${reserved(product.id)} reservadas · ${product.active?'À venda':'Venda pausada'}</p>
       <form data-product="${product.id}">${productFields(product)}<button>Salvar produto</button><button type="button" class="alt" data-toggle="${product.id}">${product.active?'Pausar venda':'Disponibilizar'}</button></form></article>`).join('');
@@ -330,6 +358,12 @@ document.addEventListener('click',event=>{
   const button = event.target.closest('button');
   if (!button) return;
   const data = button.dataset;
+  if ('categoryJump' in data) {
+    const heading=document.getElementById('menu-category-'+data.categoryJump);
+    heading?.scrollIntoView({block:'start'});
+    heading?.focus({preventScroll:true});
+    return;
+  }
   if (data.queueFilter) {
     queueFilter=data.queueFilter;
     render();
@@ -478,7 +512,9 @@ app.addEventListener('submit',async event=>{
     if (!value('name') || !Number.isInteger(stock) || stock<reserved(id)) {
       return window.alert('Confira o nome e mantenha estoque suficiente para os pedidos reservados.');
     }
-    const fields={name:value('name'),category:value('category'),price:Math.round(Number(value('price'))*100),cost:Math.round(Number(value('cost'))*100),stock};
+    const category=value('category').replace(/\s+/g,' ');
+    if (!category || category.length>40) return window.alert('Informe uma categoria com até 40 caracteres.');
+    const fields={name:value('name'),category,price:Math.round(Number(value('price'))*100),cost:Math.round(Number(value('cost'))*100),stock};
     if (existing) Object.assign(existing,fields);
     else state.products.push({id:Math.max(0,...state.products.map(item=>item.id))+1,...fields,active:true});
   }

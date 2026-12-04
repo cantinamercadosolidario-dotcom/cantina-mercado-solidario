@@ -133,3 +133,9 @@ body::after{
   @keyframes launch-roll{from{left:0}to{left:100%}}
   @keyframes launch-exit{0%,82%{opacity:1;visibility:visible}99%{visibility:visible}100%{opacity:0;visibility:hidden}}
 }
+
+.category-shortcuts{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.category-shortcuts button{border-radius:999px;white-space:nowrap}
+.menu-category{margin-bottom:20px}
+.menu-category h3{scroll-margin-top:16px;margin-bottom:10px;font-size:1.15rem}
+.product-card h4{font-size:1.05rem;margin:0 0 10px}
