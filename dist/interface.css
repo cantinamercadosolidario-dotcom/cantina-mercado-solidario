@@ -139,3 +139,11 @@ body::after{
 .menu-category{margin-bottom:20px}
 .menu-category h3{scroll-margin-top:16px;margin-bottom:10px;font-size:1.15rem}
 .product-card h4{font-size:1.05rem;margin:0 0 10px}
+
+.is-cardapio::before{
+  background-image:url(/cruz-solidaria.webp);
+  background-position:right center;
+  background-size:max(100vw, min(760px, 145vw)) auto;
+  opacity:.72;
+}
+.is-cardapio::after{display:none}
