@@ -75,7 +75,7 @@ tbody tr:last-child td,tbody tr:last-child th{border-bottom:0}
 .report-fields [data-report-issuer]{max-width:none;width:min(100%,230px)}
 .report-fields .export-status:not(:empty){flex-basis:100%;color:#625333}
 [hidden]{display:none!important}
-.staff-access{color:#ffdc78}
+.staff-access{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:6px 13px;border:1px solid #ffdc7880;border-radius:8px;background:#ffdc7812;color:#ffdc78;font-weight:650;text-decoration:none}
 .customer-site .mobile-header{display:flex;justify-content:space-between;align-items:center;padding: max(12px,env(safe-area-inset-top)) max(16px,calc((100vw - 1120px)/2),env(safe-area-inset-right)) 12px max(16px,calc((100vw - 1120px)/2),env(safe-area-inset-left))}
 .customer-site #navigation{display:none}
 .customer-site .workspace-content{margin-left:0}
@@ -211,15 +211,7 @@ button:focus-visible,.contact-link:focus-visible,.secondary-link:focus-visible{o
 .customer-nav-icon small{position:absolute;top:-4px;left:17px;min-width:16px;padding:0 4px;border-radius:10px;background:#ffcf61;color:#211e18;font-size:10px;line-height:16px}
 .is-cardapio:has(.customer-bottom-nav) .app-footer{margin-bottom:calc(76px + env(safe-area-inset-bottom))}
 html:has(.customer-bottom-nav){scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom))}
-.login-card{max-width:440px;margin:clamp(12px,5vw,56px) auto;padding:clamp(18px,5vw,32px);border-top:4px solid var(--gold);background:var(--paper);box-shadow:0 12px 32px #28201516}
-.login-card h1{font-size:clamp(1.65rem,6vw,2.25rem);line-height:1.15}
-.login-card p{color:#585851;line-height:1.55}
-#login{margin-top:20px;gap:14px}
-#login label{font-weight:650}
-#login input{font-size:max(16px,1rem);font-weight:400;min-height:48px;background:#fff}
-#login button{min-height:48px}
-#login [role="status"]:empty{display:none}
-.login-back{display:inline-block;margin-top:18px;font-size:.9rem}
+#login input{font-size:max(16px,1rem)}
 header.mobile-header{padding-top:max(12px,env(safe-area-inset-top));padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 .customer-history,.customer-donation,#project-card{scroll-margin-top:14px}
 .customer-donation img{display:block;max-width:100%;height:auto}
