@@ -290,7 +290,7 @@ async function downloadQrCard(button) {
     ctx.font='500 31px Inter, sans-serif';
     ctx.fillText('Cantina Mercado Solidário',600,1385);
     ctx.font='500 26px Inter, sans-serif';
-    ctx.fillText('Façamos bem a todos. · Gálatas 6:10',600,1464);
+    ctx.fillText('Há maior felicidade em dar do que em receber. · Atos 20:35',600,1464,1060);
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
     if (!blob) throw new Error('Falha ao criar imagem');
     const url=URL.createObjectURL(blob);

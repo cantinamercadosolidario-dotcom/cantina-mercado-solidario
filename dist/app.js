@@ -84,7 +84,7 @@ function menu() {
   return `<section class="hero menu-hero"><p class="eyebrow">${state.cashOpen?'Cantina aberta':'Cantina fechada'}${hosted?'':' · Demonstração'}</p><h1>O que vamos pedir?</h1><p>Escolha no cardápio e pague no balcão com a senha do pedido.</p></section>
   <section class="card mission-note" aria-label="Nossa missão">
     <p><strong>Essa cantina apoia o Mercado Solidário no cuidado com famílias da nossa comunidade.</strong></p>
-    <blockquote>“Façamos bem a todos.” <span>Gálatas 6:10</span></blockquote>
+    <blockquote>“Há maior felicidade em dar do que em receber.” <span>Atos 20:35</span></blockquote>
   </section>
   <div class="grid menu-layout"><section><h2>Cardápio</h2><div class="cards">${state.products.map(product => `<article class="card product-card">
     <div class="symbol" aria-hidden="true">${({Salgados:'🥐',Doces:'🍰',Bebidas:'🥤'})[product.category] || '🍴'}</div>
