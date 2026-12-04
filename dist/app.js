@@ -13,6 +13,8 @@ let state = read();
 let cart = {};
 let latest;
 let customerDraft={name:'',phone:''};
+let queueFilter='abertas';
+let counterAttempt;
 const routes = new Map([
   ['#cardapio',null],['#dashboard','Dashboard'],['#pedidos','Pedidos'],
   ['#estoque','Produtos'],['#financeiro','Financeiro'],['#caixa','Caixa'],['#clientes','Clientes'],
@@ -52,7 +54,7 @@ function normalize(saved) {
   saved.workNext ??= 1;
   saved.repasses ??= [];
   saved.products = saved.products.map(product => {
-    const example = initial.products.find(item => item.id===product.id);
+    const example = !hosted && initial.products.find(item => item.id===product.id);
     return {cost:example?.cost ?? null,stock:example?.stock ?? 0,...product};
   });
   return saved;
@@ -78,6 +80,7 @@ function selected() {
 function menu() {
   const items = selected();
   const order = hosted?activeReceipt:[state,...state.closes].flatMap(event=>event.orders).find(item=>item.id===latest);
+  const quantity=items.reduce((sum,item)=>sum+item.qty,0);
   return `<section class="hero menu-hero"><p class="eyebrow">${state.cashOpen?'Cantina aberta':'Cantina fechada'}${hosted?'':' · Demonstração'}</p><h1>O que vamos pedir?</h1><p>Escolha no cardápio e pague no balcão com a senha do pedido.</p></section>
   <section class="card mission-note" aria-label="Nossa missão">
     <p><strong>Essa cantina apoia o Mercado Solidário no cuidado com famílias da nossa comunidade.</strong></p>
@@ -87,7 +90,7 @@ function menu() {
     <div class="symbol" aria-hidden="true">${({Salgados:'🥐',Doces:'🍰',Bebidas:'🥤'})[product.category] || '🍴'}</div>
     <small class="muted">${escape(product.category)}</small><h3>${escape(product.name)}</h3>
     <div class="row spread"><span class="money">${money(product.price)}</span><button data-add="${product.id}" ${state.cashOpen && product.active && available(product)>(cart[product.id]||0)?'':'disabled'} aria-label="${product.active && available(product)?'Adicionar ':'Esgotado: '}${escape(product.name)}">${product.active && available(product)?'Adicionar':'Esgotado'}</button></div>
-  </article>`).join('')}</div></section><aside class="card order-summary" id="seu-pedido"><h2>Seu pedido</h2>
+  </article>`).join('') || '<p class="card muted">O cardápio ainda está sendo preparado.</p>'}</div></section><aside class="card order-summary" id="seu-pedido"><h2>Seu pedido</h2>
   ${order ? `<div class="notice" role="status"><strong>${number(order)}</strong> · ${order.status}<br>${order.status==='Aguardando pagamento'?'Informe a senha no balcão.':''}</div>
   ${order.status!=='Cancelado'?'<blockquote class="order-verse">“Todas as vossas coisas sejam feitas com amor.” <span>1 Coríntios 16:14</span></blockquote>':''}` : ''}
   ${items.map(item => `<p class="row spread"><span>${item.qty} × ${escape(item.name)}</span><button class="alt" data-remove="${item.id}" aria-label="Remover uma unidade de ${escape(item.name)}">−</button></p>`).join('') || '<p class="muted">Adicione itens do cardápio.</p>'}
@@ -97,20 +100,28 @@ function menu() {
     <label>Telefone com DDD<input name="phone" type="tel" autocomplete="tel" required maxlength="24" value="${escape(customerDraft.phone)}"></label>
     <small class="muted">A cantina usa seu nome e telefone para identificar o pedido e entrar em contato.${hosted?'':' Na demonstração, use dados fictícios.'}</small>
     <button>Enviar pedido</button></form>` : !state.cashOpen ? '<p class="notice">A cantina recebe pedidos quando o caixa está aberto.</p>' : ''}</aside></div>
-  ${items.length && state.cashOpen ? `<div class="mobile-order-bar"><span>${items.reduce((sum,item)=>sum+item.qty,0)} item(ns) <strong>${money(subtotal(items))}</strong></span><a href="#cardapio" data-jump-order>Ver pedido</a></div>` : ''}`;
+  ${items.length && state.cashOpen ? `<div class="mobile-order-bar"><span>${quantity} ${quantity===1?'item':'itens'} <strong>${money(subtotal(items))}</strong></span><a href="#cardapio" data-jump-order>Ver pedido</a></div>` : ''}`;
 }
+const finalOrder = order => ['Entregue','Cancelado','Estornado'].includes(order.status);
 function queue() {
-  return counterForm()+(state.orders.slice().reverse().map(order => `<article class="card queue-card">
-    <div class="row spread"><h3 class="order-id">${number(order)} <span class="order-status ${order.method?'is-paid':''}">${order.status}</span></h3><strong>${money(subtotal(order.items))}</strong></div>
+  const open=state.orders.filter(order=>!finalOrder(order));
+  const closed=state.orders.filter(finalOrder);
+  const display=queueFilter==='finalizadas'?closed.slice().reverse():open;
+  const switcher=`<div class="card queue-overview"><div><h2>Fila do balcão</h2>
+    <p class="muted">${state.cashOpen?`Caixa aberto · ${escape(state.event)}`:'Caixa fechado'}</p></div>
+    <div class="row" aria-label="Filtrar comandas"><button type="button" data-queue-filter="abertas" aria-pressed="${queueFilter==='abertas'}">Abertas · ${open.length}</button>
+    <button type="button" data-queue-filter="finalizadas" aria-pressed="${queueFilter==='finalizadas'}">Finalizadas · ${closed.length}</button></div></div>`;
+  return switcher+counterForm()+(display.map(order => `<article class="card queue-card">
+    <div class="row spread"><h3 class="order-id">${number(order)} <span class="order-status ${order.status==='Estornado'?'is-refunded':order.method?'is-paid':''}">${order.status}</span></h3><strong>${money(subtotal(order.items))}</strong></div>
     <p>${order.items.map(item => `${item.qty} × ${escape(item.name)}`).join(' · ')}</p>
     ${order.customerName ? `<p>Cliente: ${escape(order.customerName)}</p>` : ''}
-    ${order.method ? `<p class="muted">Comanda fechada · ${paymentLabel(order.method)}${order.paidBy?' · '+escape(order.paidBy):''}</p>` : ''}
+    ${order.method ? `<p class="muted">${order.status==='Estornado'?'Pagamento estornado':'Comanda fechada'} · ${paymentLabel(order.method)}${order.paidBy?' · '+escape(order.paidBy):''}</p>` : ''}
     ${order.status==='Aguardando pagamento' ? `<form data-pay="${order.id}"><label>Forma de pagamento<select name="method" required><option value="">Selecione</option>${methods.map(method => `<option>${method}</option>`).join('')}</select></label>
     ${hosted?'':'<label>Recebido por<input name="operator" maxlength="80" autocomplete="name" required></label>'}
     <label>Observação (opcional)<input name="paymentNote" maxlength="120"></label><button>Fechar comanda</button><button class="alt" type="button" data-cancel="${order.id}">Cancelar pedido</button></form>` : ''}
     ${hosted&&canManage()&&order.method&&order.status!=='Estornado'?`<details><summary>Estornar venda</summary><form data-refund="${order.id}"><label>Motivo<input name="reason" maxlength="120" required></label><label><input type="checkbox" name="restock"> Devolver ao estoque</label><button type="submit" class="alt">Confirmar estorno</button></form></details>`:''}
     ${['Em preparo','Pronto'].includes(order.status) ? `<button data-next="${order.id}">${order.status==='Pronto'?'Marcar como entregue':'Marcar como pronto'}</button>` : ''}
-  </article>`).join('') || '<p class="card">Os pedidos enviados aparecem aqui.</p>');
+  </article>`).join('') || `<p class="card muted">${queueFilter==='finalizadas'?'Nenhuma comanda finalizada neste caixa.':'Nenhuma comanda em aberto.'}</p>`);
 }
 function productFields(product={}) {
   const amount = cents => cents == null ? '' : (cents/100).toFixed(2);
@@ -170,7 +181,11 @@ function dashboard() {
   const r=report(all.flatMap(event=>event.orders),all.flatMap(event=>event.expenses));
   const low=state.products.filter(product=>product.active && available(product)<=5);
   const pending=state.orders.filter(order=>order.status==='Aguardando pagamento');
-  return `<h2>Todos os eventos</h2><div class="metrics">
+  return `<div class="card queue-overview"><div><h2>${state.cashOpen?'Caixa aberto':'Caixa fechado'}</h2>
+  <p class="muted">${state.cashOpen?escape(state.event):'Cadastre produtos e abra o caixa antes de começar o atendimento.'}</p></div>
+  <div class="row"><a class="contact-link" href="${state.cashOpen?'#pedidos':'#caixa'}">${state.cashOpen?'Ver pedidos':'Abrir caixa'}</a>
+  <a class="secondary-link" href="#estoque">Produtos e estoque</a></div></div>
+  <h2>Todos os eventos</h2><div class="metrics">
   ${metric('Faturamento geral',money(r.sales))}${metric('Pedidos pagos',r.paid.length)}
   ${metric('Ticket médio',money(r.paid.length?r.sales/r.paid.length:0))}
   ${metric('Lucro bruto',knownMoney(r.gross,r.missing))}
@@ -315,11 +330,22 @@ document.addEventListener('click',event=>{
   const button = event.target.closest('button');
   if (!button) return;
   const data = button.dataset;
+  if (data.queueFilter) {
+    queueFilter=data.queueFilter;
+    render();
+    document.querySelector('[data-queue-filter][aria-pressed="true"]')?.focus();
+    return;
+  }
+  if ("retryOnline" in data) return location.reload();
   if (data.export) downloadReport(button);
   if ('copyMenu' in data) copyMenuLink();
   if ('printQr' in data) downloadQrCard(button);
-  if (data.add) {cart[data.add]=(cart[data.add]||0)+1;render();}
-  if (data.remove) {cart[data.remove]--;render();}
+  if (data.add || data.remove) {
+    const id=data.add||data.remove;
+    cart[id]=(cart[id]||0)+(data.add?1:-1);
+    render();
+    app.querySelector(`[data-${data.add?'add':'remove'}="${id}"]:not(:disabled)`)?.focus({preventScroll:true});
+  }
   if (data.receive || data.cancelPurchase || data.updateTask) {
     state=read();
     const purchase=state.purchases.find(item=>item.id===Number(data.receive || data.cancelPurchase));
@@ -379,7 +405,13 @@ app.addEventListener('submit',async event=>{
   if (hosted && form.dataset.refund) return onlineAction('refund',{id:Number(form.dataset.refund),reason:value('reason'),restock:fields.has('restock')});
   if (hosted && form.id==='counter') {
     const items=state.products.map(({id})=>({id,qty:Number(value('qty-'+id))})).filter(item=>item.qty>0);
-    return onlineAction('counter',{items,method:value('method'),note:value('paymentNote')});
+    const input={items,method:value('method'),note:value('paymentNote')};
+    const signature=JSON.stringify(input);
+    if (counterAttempt?.signature!==signature) {
+      counterAttempt={signature,token:Array.from(crypto.getRandomValues(new Uint8Array(24)),byte=>byte.toString(16).padStart(2,'0')).join('')};
+    }
+    if (await onlineAction('counter',{...input,token:counterAttempt.token})) counterAttempt=null;
+    return;
   }
   if (hosted && form.id==='team-access') {
     if (await onlineAction('team',{email:value('email'),role:value('role')})) await refreshAdmin();

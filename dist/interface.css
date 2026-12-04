@@ -85,3 +85,51 @@ tbody tr:last-child td,tbody tr:last-child th{border-bottom:0}
 .customer-site .mobile-header{display:flex;justify-content:space-between;align-items:center;padding:12px max(16px,calc((100vw - 1120px)/2))}
 .customer-site #navigation{display:none}
 .customer-site .workspace-content{margin-left:0}
+
+.queue-overview{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.queue-overview h2{margin:0 0 4px}
+.queue-overview p{margin:0}
+.queue-overview [aria-pressed="false"]{background:#fffefa;border-color:#ddd4c1}
+.queue-overview [aria-pressed="true"]{border-color:#d2a746}
+.counter-card summary{font-weight:750;cursor:pointer;padding:4px}
+.counter-card[open] summary{margin-bottom:12px}
+.order-status.is-refunded{color:#742e30;background:#f4e2df}
+#app[aria-busy="true"]{cursor:progress}
+
+body::before{
+  background:url(/contornos-cantina.svg) right center / max(100vw,940px) auto no-repeat;
+  filter:none;
+  opacity:.23;
+}
+body::after{
+  content:"";position:fixed;right:clamp(15px,8vw,150px);bottom:9vh;
+  width:clamp(150px,26vw,370px);aspect-ratio:1;
+  background:url(/carrinho-amarelo.png) center/contain no-repeat;
+  opacity:.055;filter:grayscale(1) brightness(.48);pointer-events:none;z-index:-1;
+}
+.sidebar{
+  background:linear-gradient(180deg,#151411 2%,#17150e55 100%),
+    url(/contornos-cantina.svg) 61% bottom/570px auto no-repeat,#171610;
+}
+.sidebar-head,.sidebar-footer{background:#14130f70}
+.nav-item[aria-current="page"]{background:#3b3120}
+.secondary-link{display:inline-flex;align-items:center;min-height:42px;padding:8px 13px;border:1px solid #e4dbc7;border-radius:10px;text-decoration:none;font-weight:650}
+.launch-mark{display:none}
+@media(prefers-reduced-motion:no-preference){
+  .launch-mark{position:fixed;inset:0;z-index:20;display:grid;place-items:center;pointer-events:none;overflow:hidden;isolation:isolate;background:#151410;animation:launch-exit 2.25s ease both}
+  .launch-mark::before,.launch-mark::after{content:"";position:absolute;z-index:-1;pointer-events:none}
+  .launch-mark::before{inset:0;background:url(/contornos-cantina.svg) center / cover no-repeat;opacity:.27}
+  .launch-mark::after{inset:0;background:url(/carrinho-amarelo.png) 87% 74% / min(55vw,500px) auto no-repeat;opacity:.055}
+  .launch-content{width:min(86vw,410px);text-align:center;animation:launch-rise .64s cubic-bezier(.2,.75,.3,1) both}
+  .launch-logo{display:block;width:min(64vw,275px);height:auto;margin:0 auto}
+  .launch-content blockquote{margin:22px 0 0;color:#fbf4e2;font-size:clamp(1rem,4vw,1.2rem);line-height:1.5;font-weight:600}
+  .launch-content blockquote span{display:block;margin-top:5px;color:#ffca36;font-size:.875rem;font-weight:675}
+  .launch-track{height:4px;width:min(62vw,220px);margin:35px auto 0;position:relative;border-radius:8px;background:#ffffff24;color:#ffca36}
+  .launch-progress{position:absolute;inset:0;border-radius:inherit;background:currentColor;transform-origin:left;animation:launch-fill 1.55s .17s cubic-bezier(.35,.05,.15,1) both}
+  .launch-cart{position:absolute;bottom:7px;left:0;width:35px;height:35px;transform:translateX(-50%);animation:launch-roll 1.55s .17s cubic-bezier(.35,.05,.15,1) both}
+  .launch-cart img{display:block;width:100%;height:100%}
+  @keyframes launch-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes launch-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  @keyframes launch-roll{from{left:0}to{left:100%}}
+  @keyframes launch-exit{0%,82%{opacity:1;visibility:visible}99%{visibility:visible}100%{opacity:0;visibility:hidden}}
+}

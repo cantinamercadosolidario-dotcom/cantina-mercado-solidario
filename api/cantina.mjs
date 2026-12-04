@@ -125,7 +125,11 @@ function change(state,action,args,person) {
   }
   checked(person?.role,'Faça login com uma conta autorizada.',403);
   if (action==='counter') {
-    const order={id:state.next++,items:lines(state,args.items),createdAt:date(),channel:'Balcão'};
+    const token=clean(args.token,80);
+    checked(/^[a-f0-9]{48}$/.test(token),'Atualize a página para registrar a venda.');
+    const previous=state.orders.find(order=>order.counterToken===token&&order.paidById===person.id);
+    if (previous) return {unchanged:true};
+    const order={id:state.next++,items:lines(state,args.items),createdAt:date(),channel:'Balcão',counterToken:token};
     receive(state,order,args,person);
     state.orders.push(order);
     return {};

@@ -17,23 +17,19 @@ body{font-family:Inter,system-ui,sans-serif}h1{font:800 clamp(2.4rem,6vw,4.6rem)
 .order-verse{margin-bottom:12px}
 .app-footer{justify-content:space-between;flex-wrap:wrap}
 .footer-brand{display:flex;align-items:center;gap:14px}
-
-.launch-mark{display:none}
-@media(prefers-reduced-motion:no-preference){
-  .launch-mark{position:fixed;inset:0;z-index:20;display:grid;place-items:center;pointer-events:none;overflow:hidden;background:#171715;animation:launch-exit 2.25s ease both}
-  .launch-mark div{width:min(84vw,400px);text-align:center;animation:launch-rise .75s cubic-bezier(.2,.75,.3,1) both}
-  .launch-mark img{display:block;width:min(62vw,250px);height:auto;margin:0 auto}
-  .launch-mark blockquote{margin:20px 0 0;color:#f5f1e5;font-size:clamp(1rem,4vw,1.17rem);line-height:1.45;font-weight:600;animation:launch-rise .55s .2s ease both}
-  .launch-mark blockquote span{display:block;margin-top:4px;color:#ffca36;font-size:.875rem;font-weight:650}
-  .launch-mark div::after{content:"";display:block;width:46%;height:3px;margin:14px auto 0;border-radius:8px;background:#ffca36;animation:launch-line .5s .1s ease-out both}
-  @keyframes launch-rise{from{opacity:0;transform:translateY(10px) scale(.92)}to{opacity:1;transform:translateY(0) scale(1)}}
-  @keyframes launch-line{from{opacity:0;transform:scaleX(.2)}to{opacity:1;transform:scaleX(1)}}
-  @keyframes launch-exit{0%,82%{opacity:1;visibility:visible}99%{visibility:visible}100%{opacity:0;visibility:hidden}}
-}
 </style>
 <link rel="stylesheet" href="navigation.css">
 <link rel="stylesheet" href="interface.css">
-<div class="launch-mark" aria-hidden="true"><div><img src="logo-mercado-transparente.png" width="420" height="137" alt="" fetchpriority="high"><blockquote>“O Senhor é meu Pastor, e nada me faltará.” <span>Salmo 23:1</span></blockquote></div></div>
+<div class="launch-mark" aria-hidden="true">
+  <div class="launch-content">
+    <img class="launch-logo" src="/logo-mercado-transparente.png" width="420" height="137" alt="" fetchpriority="high">
+    <blockquote>“O Senhor é meu Pastor, e nada me faltará.” <span>Salmo 23:1</span></blockquote>
+    <div class="launch-track">
+      <span class="launch-progress"></span>
+      <span class="launch-cart"><img src="/carrinho-amarelo.png" width="35" height="35" alt=""></span>
+    </div>
+  </div>
+</div>
 <header class="mobile-header" id="mobile-header">
   <button type="button" class="menu-toggle" id="menu-toggle" aria-controls="navigation" aria-expanded="false">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>

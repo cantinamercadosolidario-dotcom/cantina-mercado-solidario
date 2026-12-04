@@ -4,6 +4,8 @@ let serverState;
 let serverRevision;
 let profile={role:null};
 let requestInProgress=false;
+let refreshInProgress=false;
+let operationVersion=0;
 let teamRoles=[];
 let backupDates=[];
 const canManage=()=>profile.role==='owner'||profile.role==='gestao';
@@ -19,7 +21,7 @@ async function api(path,body) {
     method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)
   });
   const result=await response.json();
-  if (!response.ok) throw new Error(result.error||'Não foi possível comunicar com a cantina.');
+  if (!response.ok) throw Object.assign(new Error(result.error||'Não foi possível comunicar com a cantina.'),{status:response.status});
   return result;
 }
 function updateServerState(result) {
@@ -29,9 +31,10 @@ function updateServerState(result) {
   state=read();
   return changed;
 }
-async function refreshOnline() {
+async function refreshOnline(expectedVersion=operationVersion) {
   if (!profile.role&&teamPage) return false;
   const result=await api(teamPage?'staff':'menu');
+  if (expectedVersion!==operationVersion) return false;
   let changed=updateServerState(result);
   if (!teamPage && receiptToken) {
     try {
@@ -47,19 +50,36 @@ async function refreshOnline() {
 async function onlineAction(path,body) {
   if (requestInProgress) return false;
   requestInProgress=true;
+  operationVersion++;
+  const controls=[...app.querySelectorAll('button:not(:disabled)')];
+  for (const button of controls) button.disabled=true;
+  app.setAttribute('aria-busy','true');
+  let redraw=false;
   try {
     const result=await api(path,body);
     if (result.order) activeReceipt=result.order;
     if (result.data) updateServerState(result);
-    else await refreshOnline();
+    else {
+      try {await refreshOnline();}
+      catch {
+        if (teamPage) window.alert('Operação registrada. Atualize a página para conferir a fila.');
+      }
+    }
+    redraw=true;
     return true;
   } catch (error) {
     window.alert(error.message);
-    try {await refreshOnline();} catch {}
+    if (path==='state' || error.status===409 || error.status===403) {
+      try {await refreshOnline();}
+      catch {state=read();}
+      redraw=true;
+    }
     return false;
   } finally {
     requestInProgress=false;
-    render();
+    app.removeAttribute('aria-busy');
+    if (redraw) render();
+    else for (const button of controls) button.disabled=false;
   }
 }
 async function beginOnline() {
@@ -96,16 +116,24 @@ async function beginOnline() {
     await refreshOnline();
     render();
     setInterval(async()=>{
-      if (requestInProgress||document.hidden||document.activeElement?.matches('input,select,textarea,button')) return;
-      try {if (await refreshOnline()) render();} catch {}
+      if (requestInProgress||refreshInProgress||document.hidden||document.activeElement?.matches('input,select,textarea,button')||app.querySelector('details[open]')) return;
+      refreshInProgress=true;
+      const expectedVersion=operationVersion;
+      try {if (await refreshOnline(expectedVersion)&&expectedVersion===operationVersion) render();}
+      catch (error) {
+        if (teamPage&&error.status===403) {
+          sessionStorage.removeItem(authKey);
+          location.reload();
+        }
+      } finally {refreshInProgress=false;}
     },teamPage?5000:9000);
   } catch {
-    app.innerHTML='<p class="notice" role="alert">A cantina está temporariamente indisponível. Atualize a página para tentar novamente.</p>';
+    app.innerHTML='<article class="card"><h1>Conexão indisponível</h1><p role="alert">Não foi possível acessar a cantina agora.</p><button type="button" data-retry-online>Carregar novamente</button></article>';
   }
 }
 function counterForm() {
   if (!hosted || !teamPage || !state.cashOpen) return '';
-  return `<details class="card"><summary>Nova venda no balcão</summary>
+  return `<details class="card counter-card"><summary>Nova venda no balcão</summary>
     <form id="counter" class="order-form">
       ${state.products.filter(product=>product.active&&available(product)>0).map(product=>`<label>${escape(product.name)} · ${money(product.price)}
         <input type="number" name="qty-${product.id}" min="0" max="${Math.min(available(product),99)}" step="1" placeholder="0"></label>`).join('')}
@@ -116,7 +144,7 @@ function counterForm() {
 function adminPanel() {
   const last=localStorage.getItem('cantina-last-backup');
   const due=!last||Date.now()-Number(last)>7*86400000;
-  return `<article class="card"><h2>Backups</h2>
+  return `<article class="card"><h2>Guia da coordenação</h2><p>Consulte o passo a passo de atendimento, fechamento e primeiros testes.</p><a class="contact-link" href="/guias/guia-coordenacao.pdf" target="_blank" rel="noopener">Abrir guia em PDF</a></article><article class="card"><h2>Backups</h2>
     <p>O banco guarda uma cópia antes da primeira alteração de cada dia. Baixe também uma cópia para guardar fora do app.</p>
     ${due?'<p class="notice">Lembrete: baixe uma cópia nesta semana.</p>':''}
     <a class="contact-link" href="/api/backup" data-download-backup>Baixar backup completo</a>
