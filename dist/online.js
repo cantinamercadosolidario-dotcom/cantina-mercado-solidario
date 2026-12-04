@@ -91,8 +91,8 @@ async function beginOnline() {
       link.removeAttribute('data-route');
     }
   } else {
-    nav.innerHTML='<div class="sidebar-head"><a class="brand" href="/"><img src="/logo-mercado-transparente.png" alt="Cantina Mercado Solidário"></a></div><nav class="sidebar-nav"><a class="nav-item" href="/equipe">Acesso da equipe</a></nav>';
-    appHeader.innerHTML='<a class="brand" href="/"><img src="/logo-mercado-transparente.png" alt="Cantina Mercado Solidário"></a><a class="staff-access" href="/equipe">Acesso da equipe</a>';
+    nav.innerHTML='<div class="sidebar-head"><a class="brand" href="/"><img src="/logo-mercado-transparente.png" alt="Cantina Mercado Solidário"></a></div><nav class="sidebar-nav"><a class="nav-item" href="/equipe">Login</a></nav>';
+    appHeader.innerHTML='<a class="brand" href="/"><img src="/logo-mercado-transparente.png" alt="Cantina Mercado Solidário"></a><a class="staff-access" href="/equipe">Login</a>';
   }
   try {
     if (teamPage) {
