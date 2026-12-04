@@ -188,3 +188,7 @@ button:focus-visible,.contact-link:focus-visible,.secondary-link:focus-visible{o
 .dashboard-settings legend{font-weight:700;margin-bottom:6px}
 .dashboard-settings fieldset label{display:flex;align-items:center;gap:7px;min-height:32px}
 .dashboard-settings input{min-height:auto}
+.order-item-editor{margin:10px 0}
+.order-item-editor summary{display:inline-flex;align-items:center;min-height:42px;padding:8px 12px;border:1px solid #e4dbc7;border-radius:10px;background:#fffefa;font-weight:700;cursor:pointer}
+.order-item-editor[open] summary{margin-bottom:8px}
+.order-item-editor input{width:96px}

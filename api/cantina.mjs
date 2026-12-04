@@ -218,8 +218,18 @@ function change(state,action,args,person) {
   }
   const order=state.orders.find(item=>item.id===args.id);
   checked(order,'Comanda não encontrada.',404);
-  if (action==='pay') {
+  if (action==='add-item') {
+    checked(order.status==='Aguardando pagamento','Só comandas sem pagamento podem ser alteradas.',409);
+    const [line]=lines(state,[{id:args.productId,qty:args.qty}]);
+    const existing=order.items.find(item=>item.id===line.id);
+    checked((existing?.qty??0)===args.expectedQuantity,'Os itens da comanda mudaram. Confira a quantidade e tente novamente.',409);
+    checked((existing?.qty??0)+line.qty<=99&&Boolean(existing||order.items.length<50),'Limite de itens da comanda atingido.');
+    if (existing) existing.qty+=line.qty;
+    else order.items.push(line);
+  } else if (action==='pay') {
     checked(order.status==='Aguardando pagamento','A comanda já foi atualizada.',409);
+    const total=order.items.reduce((sum,item)=>sum+item.price*item.qty,0);
+    checked(args.expectedTotal===total,'O total da comanda mudou. Confira o valor antes de confirmar o pagamento.',409);
     receive(state,order,args,person);
   } else if (action==='cancel') {
     checked(order.status==='Aguardando pagamento','Só comandas sem pagamento podem ser canceladas.',409);
@@ -408,7 +418,7 @@ async function data(request,env,path) {
     return send({revision:revision+1,data:admin?state:staffState(state)});
   }
   const action=path.slice('/api/'.length);
-  checked(['order','pay','cancel','next','counter','refund'].includes(action),'Página não encontrada.',404);
+  checked(['order','add-item','pay','cancel','next','counter','refund'].includes(action),'Página não encontrada.',404);
   if (action!=='order') checked(operator,'Faça login com uma conta autorizada.',403);
   for (let attempt=0;attempt<5;attempt++) {
     const {revision,state}=await current(db);

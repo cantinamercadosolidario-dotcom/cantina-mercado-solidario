@@ -201,6 +201,19 @@ const orderStatusClass = new Map([
   ['Aguardando pagamento','is-waiting'],['Em preparo','is-preparing'],['Pronto','is-ready'],
   ['Entregue','is-paid'],['Estornado','is-refunded'],['Cancelado','is-cancelled']
 ]);
+function orderItemEditor(order) {
+  if (!hosted||order.status!=='Aguardando pagamento') return '';
+  const choices=state.products.filter(product=>product.active&&available(product)>0&&
+    (order.items.find(item=>item.id===product.id)?.qty??0)<99);
+  return `<details class="order-item-editor"><summary>Adicionar item</summary>
+    ${choices.length?`<form data-add-order-item="${order.id}">
+      <label>Produto<select name="productId" required><option value="">Selecione</option>
+      ${choices.map(product=>{const price=order.items.find(item=>item.id===product.id)?.price??product.price;
+        return `<option value="${product.id}">${escape(product.name)} · ${money(price)}</option>`;}).join('')}</select></label>
+      <label>Quantidade<input type="number" name="qty" min="1" max="99" value="1" required></label>
+      <button type="submit">Adicionar à comanda</button>
+    </form>`:'<p class="muted">Nenhum produto disponível para adicionar.</p>'}</details>`;
+}
 function queue() {
   const open=state.orders.filter(order=>!finalOrder(order));
   const closed=state.orders.filter(finalOrder);
@@ -214,9 +227,10 @@ function queue() {
     <p>${order.items.map(item => `${item.qty} × ${escape(item.name)}`).join(' · ')}</p>
     ${order.customerName ? `<p>Cliente: ${escape(order.customerName)}</p>` : ''}
     ${order.method ? `<p class="muted">${order.status==='Estornado'?'Pagamento estornado':'Comanda fechada'} · ${paymentLabel(order.method)}${order.paidBy?' · '+escape(order.paidBy):''}</p>` : ''}
-    ${order.status==='Aguardando pagamento' ? `<form data-pay="${order.id}"><label>Forma de pagamento<select name="method" required><option value="">Selecione</option>${methods.map(method => `<option>${method}</option>`).join('')}</select></label>
+    ${orderItemEditor(order)}
+    ${order.status==='Aguardando pagamento' ? `<form data-pay="${order.id}" data-pay-total="${subtotal(order.items)}"><label>Forma de pagamento<select name="method" required><option value="">Selecione</option>${methods.map(method => `<option>${method}</option>`).join('')}</select></label>
     ${hosted?'':'<label>Recebido por<input name="operator" maxlength="80" autocomplete="name" required></label>'}
-    <label>Observação (opcional)<input name="paymentNote" maxlength="120"></label><button>Fechar comanda</button><button class="alt" type="button" data-cancel="${order.id}">Cancelar pedido</button></form>` : ''}
+    <label>Observação (opcional)<input name="paymentNote" maxlength="120"></label><button>Fechar comanda</button><button class="alt" type="button" data-cancel="${order.id}">Cancelar comanda</button></form>` : ''}
     ${hosted&&canManage()&&!volunteerPreview&&order.method&&order.status!=='Estornado'?`<details><summary>Estornar venda</summary><form data-refund="${order.id}"><label>Motivo<input name="reason" maxlength="120" required></label><label><input type="checkbox" name="restock"> Devolver ao estoque</label><button type="submit" class="alt">Confirmar estorno</button></form></details>`:''}
     ${['Em preparo','Pronto'].includes(order.status) ? `<button data-next="${order.id}">${order.status==='Pronto'?'Marcar como entregue':'Marcar como pronto'}</button>` : ''}
   </article>`).join('')+'<p class="card muted" data-order-empty role="status" hidden></p>';
@@ -582,6 +596,7 @@ document.addEventListener('click',event=>{
   if (hosted && (data.next || data.cancel)) {
     const id=Number(data.next||data.cancel);
     const order=state.orders.find(item=>item.id===id);
+    if (data.cancel&&order&&!window.confirm('Cancelar a comanda '+number(order)+' e liberar os itens para venda?')) return;
     if (order) onlineAction(data.next?'next':'cancel',{id,expected:order.status});
     return;
   }
@@ -627,7 +642,16 @@ app.addEventListener('submit',async event=>{
     if (ok) {cart={};sessionStorage.removeItem('cantina-pending-receipt');render();}
     return;
   }
-  if (hosted && form.dataset.pay) return onlineAction('pay',{id:Number(form.dataset.pay),method:value('method'),note:value('paymentNote')});
+  if (hosted && form.dataset.addOrderItem) {
+    const id=Number(form.dataset.addOrderItem);
+    const productId=Number(value('productId'));
+    const order=state.orders.find(item=>item.id===id);
+    const expectedQuantity=order?.items.find(item=>item.id===productId)?.qty??0;
+    return onlineAction('add-item',{id,productId,qty:Number(value('qty')),expectedQuantity});
+  }
+  if (hosted && form.dataset.pay) return onlineAction('pay',{
+    id:Number(form.dataset.pay),expectedTotal:Number(form.dataset.payTotal),method:value('method'),note:value('paymentNote')
+  });
   if (hosted && form.dataset.refund) return onlineAction('refund',{id:Number(form.dataset.refund),reason:value('reason'),restock:fields.has('restock')});
   if (hosted && form.id==='counter') {
     const items=state.products.map(({id})=>({id,qty:Number(value('qty-'+id))})).filter(item=>item.qty>0);
