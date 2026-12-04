@@ -99,11 +99,68 @@ function menuState(state) {
   return {...seed,cashOpen:state.cashOpen,projectPhotos:state.projectPhotos||[],products:state.products.map(({id,name,category,price,active,photo})=>
     ({id,name,category,price,active,photo,stock:Math.max(0,available(state,id))}))};
 }
+const saoPauloDay = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});
+const dayOf = value => value && Number.isFinite(Date.parse(value)) ? saoPauloDay.format(new Date(value)) : '';
+function cashForStaff({event,businessDate,openedAt,openedBy,closedAt,closedBy,openingFloat,countedCash,expenses}) {
+  return {event,businessDate,openedAt,openedBy,closedAt,closedBy,openingFloat,countedCash,
+    expenses:expenses.map(({amount,method,recordedAt})=>({amount,method,recordedAt,description:'Despesa registrada'}))};
+}
+function staffOrder(order,includeCustomer=false) {
+  const refund=order.refund?{at:order.refund.at,by:order.refund.by,reason:'Estorno registrado'}:undefined;
+  return {...publicOrder(order),method:order.method,paidBy:order.paidBy,paidAt:order.paidAt,refund,
+    ...(includeCustomer?{customerName:order.customerName,paymentNote:order.paymentNote}:{})};
+}
+const dashboardOptions=['recebimentos','produtos','clientes','estoque'];
+function sharedDashboard(state) {
+  const widgets=(state.volunteerWidgets||[]).filter(widget=>dashboardOptions.includes(widget));
+  if (!widgets.length) return null;
+  const payload={widgets};
+  const all=[state,...state.closes];
+  const paid=all.flatMap(event=>event.orders).filter(order=>order.method&&order.status!=='Estornado');
+  const total=order=>order.items.reduce((sum,item)=>sum+item.price*item.qty,0);
+  if (widgets.includes('recebimentos')) {
+    const byDay=new Map();
+    for (const order of paid) {
+      const day=dayOf(order.paidAt||order.createdAt);
+      if (day) byDay.set(day,(byDay.get(day)||0)+total(order));
+    }
+    payload.recebimentos=[...byDay].sort(([a],[b])=>a.localeCompare(b)).slice(-7);
+  }
+  if (widgets.includes('produtos')) {
+    const rows=new Map();
+    for (const order of paid) for (const item of order.items) {
+      const row=rows.get(item.id)||{name:item.name,qty:0};
+      row.qty+=item.qty;
+      rows.set(item.id,row);
+    }
+    payload.produtos=[...rows.values()].sort((a,b)=>b.qty-a.qty).slice(0,5);
+  }
+  if (widgets.includes('clientes')) {
+    const names=new Map(state.customers.map(customer=>[customer.phone,customer.name]));
+    const rows=new Map();
+    for (const order of paid) {
+      if (!order.customerPhone) continue;
+      const row=rows.get(order.customerPhone)||{name:names.get(order.customerPhone)||order.customerName||'Cliente',count:0,spent:0};
+      row.count++;
+      row.spent+=total(order);
+      rows.set(order.customerPhone,row);
+    }
+    payload.clientes=[...rows.values()].sort((a,b)=>b.count-a.count||b.spent-a.spent).slice(0,5)
+      .map(({name,count})=>({name,count}));
+  }
+  if (widgets.includes('estoque')) {
+    payload.estoque=state.products.filter(product=>product.active&&available(state,product.id)<=5)
+      .map(({id,name})=>({name,stock:Math.max(0,available(state,id))}));
+  }
+  return payload;
+}
 function staffState(state) {
   const publicState=menuState(state);
-  return {...publicState,products:publicState.products.map(product=>({...product,stock:state.products.find(item=>item.id===product.id).stock})),orders:state.orders.map(order=>({...publicOrder(order),customerName:order.customerName,
-    method:order.method,paidBy:order.paidBy,paidAt:order.paidAt,paymentNote:order.paymentNote})),
-    event:state.event};
+  const today=saoPauloDay.format(new Date());
+  return {...publicState,...cashForStaff(state),sharedDashboard:sharedDashboard(state),products:publicState.products.map(product=>({...product,stock:state.products.find(item=>item.id===product.id).stock})),
+    orders:state.orders.map(order=>staffOrder(order,true)),
+    closes:state.closes.filter(close=>close.businessDate===today||dayOf(close.closedAt)===today)
+      .map(close=>({...cashForStaff(close),orders:close.orders.map(order=>staffOrder(order))}))};
 }
 function lines(state,items) {
   checked(Array.isArray(items)&&items.length>0&&items.length<=50,'Selecione os produtos.');
@@ -298,18 +355,57 @@ async function data(request,env,path) {
     checked(order,'Comanda não encontrada.',404);
     return send({order:publicOrder(order)});
   }
+  if (path==='/api/dashboard-config') {
+    checked(person?.role==='owner','Somente o titular pode definir o que a equipe vê.',403);
+    checked(Array.isArray(args.widgets)&&args.widgets.length<=dashboardOptions.length&&
+      args.widgets.every(widget=>dashboardOptions.includes(widget)),'Indicadores inválidos.');
+    const {revision,state}=await current(db);
+    checked(args.revision===revision,'Os dados mudaram. Confira os indicadores e tente novamente.',409);
+    state.volunteerWidgets=[...new Set(args.widgets)];
+    checked(await persist(db,revision,state),'Os dados mudaram. Confira os indicadores e tente novamente.',409);
+    return send({revision:revision+1,data:state});
+  }
   if (path==='/api/state') {
     checked(admin,'Acesso restrito à gestão.',403);
     checked(Number.isSafeInteger(args.revision),'Versão inválida.');
     const next=validateState(args.data,db.photoBase);
     const {revision,state}=await current(db);
     checked(revision===args.revision,'Outra pessoa atualizou os dados. Confira a tela e tente novamente.',409);
+    next.volunteerWidgets=state.volunteerWidgets||[];
     if (args.restore===true) {
       checked(!state.cashOpen,'Feche o caixa antes de restaurar uma cópia.',409);
       await db.rest('cantina_backups',{method:'POST',body:{day:'Antes da restauração '+date(),revision,body:state},prefer:'return=minimal'});
     }
     checked(await persist(db,revision,next),'Outra pessoa atualizou os dados. Confira a tela e tente novamente.',409);
     return send({revision:revision+1,data:next});
+  }
+  if (path==='/api/open-cash' || path==='/api/close-cash') {
+    checked(operator,'Faça login com uma conta autorizada.',403);
+    const {revision,state}=await current(db);
+    checked(args.revision===revision,'O caixa mudou. Confira e tente novamente.',409);
+    const now=date();
+    if (path==='/api/open-cash') {
+      checked(!state.cashOpen,'O caixa já está aberto.',409);
+      const businessDate=clean(args.businessDate,10);
+      const event=clean(args.event,80);
+      checked(/^\d{4}-\d{2}-\d{2}$/.test(businessDate)&&
+        Number.isFinite(Date.parse(businessDate))&&new Date(businessDate).toISOString().slice(0,10)===businessDate&&
+        (admin||businessDate===saoPauloDay.format(new Date(now)))&&event&&cents(args.openingFloat)&&args.openingFloat<=99999900,
+        'Confira a data, o nome do culto e o fundo de troco.');
+      Object.assign(state,{cashOpen:true,businessDate,event,openingFloat:args.openingFloat,openedAt:now,openedBy:person.name,openedById:person.id});
+    } else {
+      checked(state.cashOpen,'O caixa já está fechado.',409);
+      checked(state.orders.every(order=>['Entregue','Cancelado','Estornado'].includes(order.status)),
+        'Finalize as comandas em aberto antes de fechar o caixa.',409);
+      checked(cents(args.countedCash)&&args.countedCash<=99999900,'Informe o dinheiro contado.');
+      const {event,businessDate,openedAt,openedBy,openedById,openingFloat,orders,expenses}=state;
+      state.closes.unshift({event,businessDate,openedAt,openedBy,openedById,openingFloat,orders,expenses,
+        countedCash:args.countedCash,closedAt:now,closedBy:person.name,closedById:person.id});
+      Object.assign(state,{cashOpen:false,event:'',openingFloat:0,orders:[],expenses:[]});
+      for (const key of ['businessDate','openedAt','openedBy','openedById']) delete state[key];
+    }
+    checked(await persist(db,revision,state),'O caixa mudou. Confira e tente novamente.',409);
+    return send({revision:revision+1,data:admin?state:staffState(state)});
   }
   const action=path.slice('/api/'.length);
   checked(['order','pay','cancel','next','counter','refund'].includes(action),'Página não encontrada.',404);

@@ -109,17 +109,29 @@ async function beginOnline() {
         return;
       }
       if (!canManage()) for (const link of nav.querySelectorAll('[data-route]')) {
-        link.hidden=link.hash!=='#pedidos';
+        link.hidden=!operatorRoute(link.hash);
       }
       nav.querySelector('.sidebar-footer').innerHTML='<button type="button" class="alt" data-sign-out>Sair da conta</button>';
     } else document.body.classList.add('customer-site');
     await refreshOnline();
     render();
     setInterval(async()=>{
-      if (requestInProgress||refreshInProgress||document.hidden||document.activeElement?.matches('input,select,textarea,button')||app.querySelector('details[open]')) return;
+      const searchSelector='[data-order-search],[data-product-search]';
+      const active=document.activeElement;
+      const editingSearch=active?.matches(searchSelector);
+      if (requestInProgress||refreshInProgress||document.hidden||
+          (!editingSearch&&active?.matches('input,select,textarea,button'))||app.querySelector('details[open]:has(form)')) return;
       refreshInProgress=true;
       const expectedVersion=operationVersion;
-      try {if (await refreshOnline(expectedVersion)&&expectedVersion===operationVersion) render();}
+      try {
+        if (await refreshOnline(expectedVersion)&&expectedVersion===operationVersion) {
+          const focusedSearch=app.contains(document.activeElement)&&document.activeElement.matches(searchSelector);
+          const position=focusedSearch?[document.activeElement.selectionStart,document.activeElement.selectionEnd]:null;
+          render();
+          const fresh=position&&app.querySelector(searchSelector);
+          if (fresh) {fresh.focus({preventScroll:true});fresh.setSelectionRange(...position);}
+        }
+      }
       catch (error) {
         if (teamPage&&error.status===403) {
           sessionStorage.removeItem(authKey);

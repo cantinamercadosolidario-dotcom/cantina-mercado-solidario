@@ -14,7 +14,9 @@ let cart = {};
 let latest;
 let customerDraft={name:'',phone:''};
 let queueFilter='abertas';
+let orderSearch='';
 let volunteerPreview=false;
+let routeBeforePreview='';
 let counterAttempt;
 const productSearch={cardapio:'',estoque:''};
 const routes = new Map([
@@ -25,7 +27,11 @@ const routes = new Map([
 function currentRoute() {
   if (hosted) {
     if (!teamPage) return '#cardapio';
-    if (!canManage()||volunteerPreview) return '#pedidos';
+    if (!canManage()||volunteerPreview) {
+      if (location.hash==='#caixa') return '#caixa';
+      if (!volunteerPreview&&location.hash==='#dashboard'&&serverState?.sharedDashboard?.widgets.length) return '#dashboard';
+      return '#pedidos';
+    }
     if (!routes.get(location.hash)) return location.hash==='#painel'?'#pedidos':'#dashboard';
   }
   if (location.hash==='#painel') return '#pedidos';
@@ -146,25 +152,26 @@ function menuProducts() {
       <div class="row spread"><span class="money">${money(product.price)}</span><button data-add="${product.id}" ${state.cashOpen && product.active && available(product)>(cart[product.id]||0)?'':'disabled'} aria-label="${product.active && available(product)?'Adicionar ':'Esgotado: '}${escape(product.name)}">${product.active && available(product)?'Adicionar':'Esgotado'}</button></div>
     </article>`).join('')}</div></section>`).join('');
 }
+let projectOpen=false;
 function projectCard() {
-  const pictures=state.projectPhotos;
-  const picture=({photo,caption})=>`<figure><img src="${escape(photo)}" alt="${escape(caption||'Registro do Mercado Solidário')}" loading="lazy" decoding="async">
-    ${caption?`<figcaption>${escape(caption)}</figcaption>`:''}</figure>`;
-  return `<section class="card project-card" aria-labelledby="project-title"><div>
-    <h2 id="project-title">Conheça o Mercado Solidário</h2>
-    <p>O Mercado Solidário cuida de famílias da nossa comunidade. A cantina apoia esse trabalho realizado pela Associação Beneficente Vem pra Casa.</p>
-    </div>${pictures.length?picture(pictures[0]):''}
-    ${pictures.length>1?`<details><summary>Ver mais fotos do projeto</summary><div class="project-gallery">${pictures.slice(1).map(picture).join('')}</div></details>`:''}</section>`;
+  const photos=state.projectPhotos||[];
+  const cover=photos[0];
+  return `<details id="project-card" class="card project-card" ${projectOpen?'open':''}>
+    <summary>${cover?`<img class="project-thumbnail" src="${escape(cover.photo)}" alt="" loading="lazy">`:''}
+      <span>Conheça o Mercado Solidário</span></summary>
+    <div class="project-content">
+      <p>Essa cantina apoia o Mercado Solidário no cuidado com famílias da nossa comunidade.</p>
+      <blockquote>“Há maior felicidade em dar do que em receber.” <span>Atos 20:35</span></blockquote>
+      ${photos.length?`<div class="project-gallery">${photos.map(({photo,caption})=>`<figure><img src="${escape(photo)}" alt="${escape(caption||'Registro do Mercado Solidário')}" loading="lazy" decoding="async">
+        ${caption?`<figcaption>${escape(caption)}</figcaption>`:''}</figure>`).join('')}</div>`:''}
+    </div></details>`;
 }
 function menu() {
   const items = selected();
   const order = hosted?activeReceipt:[state,...state.closes].flatMap(event=>event.orders).find(item=>item.id===latest);
   const quantity=items.reduce((sum,item)=>sum+item.qty,0);
   return `<section class="hero menu-hero"><p class="eyebrow">${state.cashOpen?'Cantina aberta':'Cantina fechada'}${hosted?'':' · Demonstração'}</p><h1>O que vamos pedir?</h1><p>Escolha no cardápio e pague no balcão com a senha do pedido.</p></section>
-  <section class="card mission-note" aria-label="Nossa missão">
-    <p><strong>Essa cantina apoia o Mercado Solidário no cuidado com famílias da nossa comunidade.</strong></p>
-    <blockquote>“Há maior felicidade em dar do que em receber.” <span>Atos 20:35</span></blockquote>
-  </section>
+  ${projectCard()}
   <div class="grid menu-layout"><section><h2>Cardápio</h2>${menuProducts()}</section><aside class="card order-summary" id="seu-pedido"><h2>Seu pedido</h2>
   ${order ? `<div class="notice" role="status"><strong>${number(order)}</strong> · ${order.status}<br>${order.status==='Aguardando pagamento'?'Informe a senha no balcão.':''}</div>
   ${order.status!=='Cancelado'?'<blockquote class="order-verse">“Todas as vossas coisas sejam feitas com amor.” <span>1 Coríntios 16:14</span></blockquote>':''}` : ''}
@@ -175,20 +182,35 @@ function menu() {
     <label>Telefone com DDD<input name="phone" type="tel" autocomplete="tel" required maxlength="24" value="${escape(customerDraft.phone)}"></label>
     <small class="muted">A cantina usa seu nome e telefone para identificar o pedido e entrar em contato.${hosted?'':' Na demonstração, use dados fictícios.'}</small>
     <button>Enviar pedido</button></form>` : !state.cashOpen ? '<p class="notice">A cantina recebe pedidos quando o caixa está aberto.</p>' : ''}</aside></div>
-  ${projectCard()}
   ${items.length && state.cashOpen ? `<div class="mobile-order-bar"><span>${quantity} ${quantity===1?'item':'itens'} <strong>${money(subtotal(items))}</strong></span><a href="#cardapio" data-jump-order>Ver pedido</a></div>` : ''}`;
 }
 const finalOrder = order => ['Entregue','Cancelado','Estornado'].includes(order.status);
+function applyOrderSearch() {
+  const query=orderSearch.trim().replace(/^#\s*/,'');
+  const hasQuery=orderSearch.trim()!=='';
+  let visible=0;
+  for (const card of app.querySelectorAll('[data-order-number]')) {
+    card.hidden=hasQuery?(!/^\d+$/.test(query)||Number(query)!==Number(card.dataset.orderNumber)):card.dataset.orderGroup!==queueFilter;
+    if (!card.hidden) visible++;
+  }
+  const empty=app.querySelector('[data-order-empty]');
+  empty.hidden=visible>0;
+  empty.textContent=hasQuery?'Nenhuma comanda com essa senha.':queueFilter==='finalizadas'?'Nenhuma comanda finalizada neste caixa.':'Nenhuma comanda em aberto.';
+}
+const orderStatusClass = new Map([
+  ['Aguardando pagamento','is-waiting'],['Em preparo','is-preparing'],['Pronto','is-ready'],
+  ['Entregue','is-paid'],['Estornado','is-refunded'],['Cancelado','is-cancelled']
+]);
 function queue() {
   const open=state.orders.filter(order=>!finalOrder(order));
   const closed=state.orders.filter(finalOrder);
-  const display=queueFilter==='finalizadas'?closed.slice().reverse():open;
+  const display=[...open,...closed.slice().reverse()];
   const switcher=`<div class="card queue-overview"><div><h2>Fila do balcão</h2>
     <p class="muted">${state.cashOpen?`Caixa aberto · ${escape(state.event)}`:'Caixa fechado'}</p></div>
     <div class="row" aria-label="Filtrar comandas"><button type="button" data-queue-filter="abertas" aria-pressed="${queueFilter==='abertas'}">Abertas · ${open.length}</button>
-    <button type="button" data-queue-filter="finalizadas" aria-pressed="${queueFilter==='finalizadas'}">Finalizadas · ${closed.length}</button></div></div>`;
-  return switcher+stockWarning()+counterForm()+(display.map(order => `<article class="card queue-card">
-    <div class="row spread"><h3 class="order-id">${number(order)} <span class="order-status ${order.status==='Estornado'?'is-refunded':order.method?'is-paid':''}">${order.status}</span></h3><strong>${money(subtotal(order.items))}</strong></div>
+    <button type="button" data-queue-filter="finalizadas" aria-pressed="${queueFilter==='finalizadas'}">Finalizadas · ${closed.length}</button></div><label class="order-search">Buscar pela senha<input data-order-search type="search" inputmode="numeric" placeholder="Ex.: 023" maxlength="12" value="${escape(orderSearch)}"></label></div>`;
+  return switcher+stockWarning()+counterForm()+display.map(order => `<article class="card queue-card" data-order-number="${order.id}" data-order-group="${finalOrder(order)?'finalizadas':'abertas'}">
+    <div class="row spread"><h3 class="order-id">${number(order)} <span class="order-status ${orderStatusClass.get(order.status)||''}">${order.status}</span></h3><strong>${money(subtotal(order.items))}</strong></div>
     <p>${order.items.map(item => `${item.qty} × ${escape(item.name)}`).join(' · ')}</p>
     ${order.customerName ? `<p>Cliente: ${escape(order.customerName)}</p>` : ''}
     ${order.method ? `<p class="muted">${order.status==='Estornado'?'Pagamento estornado':'Comanda fechada'} · ${paymentLabel(order.method)}${order.paidBy?' · '+escape(order.paidBy):''}</p>` : ''}
@@ -197,7 +219,7 @@ function queue() {
     <label>Observação (opcional)<input name="paymentNote" maxlength="120"></label><button>Fechar comanda</button><button class="alt" type="button" data-cancel="${order.id}">Cancelar pedido</button></form>` : ''}
     ${hosted&&canManage()&&!volunteerPreview&&order.method&&order.status!=='Estornado'?`<details><summary>Estornar venda</summary><form data-refund="${order.id}"><label>Motivo<input name="reason" maxlength="120" required></label><label><input type="checkbox" name="restock"> Devolver ao estoque</label><button type="submit" class="alt">Confirmar estorno</button></form></details>`:''}
     ${['Em preparo','Pronto'].includes(order.status) ? `<button data-next="${order.id}">${order.status==='Pronto'?'Marcar como entregue':'Marcar como pronto'}</button>` : ''}
-  </article>`).join('') || `<p class="card muted">${queueFilter==='finalizadas'?'Nenhuma comanda finalizada neste caixa.':'Nenhuma comanda em aberto.'}</p>`);
+  </article>`).join('')+'<p class="card muted" data-order-empty role="status" hidden></p>';
 }
 function productFields(product={}) {
   const amount = cents => cents == null ? '' : (cents/100).toFixed(2);
@@ -258,23 +280,89 @@ function productReport(orders,expenses) {
   <td>${knownMoney(row.cost/row.qty,row.missing)}</td><td>${knownMoney(row.cost,row.missing)}</td><td>${knownMoney(row.revenue-row.cost,row.missing)}</td>
   <td>${row.missing?'—':((row.revenue-row.cost)*100/row.revenue).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%'}</td></tr>`).join('')}</tbody></table></div>` : '<p>Os produtos aparecem aqui assim que houver pedidos pagos.</p>';
 }
+function customerRanking(paid) {
+  const names=new Map(state.customers.map(customer=>[customer.phone,customer.name]));
+  const customers=new Map();
+  for (const order of paid) {
+    if (!order.customerPhone) continue;
+    const customer=customers.get(order.customerPhone)||{
+      name:names.get(order.customerPhone)||order.customerName||'Cliente',count:0,spent:0
+    };
+    customer.count++;
+    customer.spent+=subtotal(order.items);
+    customers.set(order.customerPhone,customer);
+  }
+  return [...customers.values()].sort((a,b)=>b.count-a.count||b.spent-a.spent||a.name.localeCompare(b.name,'pt-BR')).slice(0,5);
+}
+function barChart(title,values,format,empty='Sem dados neste período.') {
+  const max=Math.max(1,...values.map(([,value])=>value));
+  return `<article class="card dashboard-chart"><h2>${title}</h2>${values.length?`<ul>
+    ${values.map(([name,value])=>`<li><div class="row spread"><span>${escape(name)}</span><strong>${format(value)}</strong></div>
+      <div class="chart-track" aria-hidden="true"><span style="width:${Math.round(value*100/max)}%"></span></div></li>`).join('')}
+    </ul>`:`<p class="muted">${empty}</p>`}</article>`;
+}
+function dailyReceipts(orders) {
+  const days=new Map();
+  for (const order of orders) {
+    const paidAt=order.paidAt||order.createdAt;
+    if (!paidAt||!Number.isFinite(Date.parse(paidAt))) continue;
+    const day=cashDay.format(new Date(paidAt));
+    days.set(day,(days.get(day)||0)+subtotal(order.items));
+  }
+  return [...days].sort(([a],[b])=>a.localeCompare(b)).slice(-7).map(([day,amount])=>[dayLabel(day),amount]);
+}
+const dashboardOptions=[
+  ['recebimentos','Recebimentos por dia'],['produtos','Produtos mais vendidos'],
+  ['clientes','Clientes campeões (nome e pedidos pagos)'],['estoque','Alertas de estoque baixo']
+];
+function dashboardSettings() {
+  if (!hosted||profile.role!=='owner') return '';
+  const enabled=state.volunteerWidgets||[];
+  return `<details class="card dashboard-settings"><summary>O que o voluntário pode ver</summary>
+    <p>As opções abaixo valem para todas as contas de voluntário.</p>
+    <form id="dashboard-widgets"><fieldset><legend>Indicadores compartilhados</legend>
+    ${dashboardOptions.map(([key,label])=>`<label><input type="checkbox" name="widget" value="${key}" ${enabled.includes(key)?'checked':''}> ${label}</label>`).join('')}
+    </fieldset><button>Salvar visibilidade</button></form></details>`;
+}
+function volunteerDashboard() {
+  const data=state.sharedDashboard;
+  const sections=[
+    data.recebimentos&&barChart('Recebimentos por dia',data.recebimentos.map(([day,value])=>[dayLabel(day),value]),money),
+    data.produtos&&barChart('Produtos mais vendidos',data.produtos.map(item=>[item.name,item.qty]),qty=>qty+' un.'),
+    data.clientes&&barChart('Clientes campeões',data.clientes.map(item=>[item.name,item.count]),count=>count+(count===1?' pedido':' pedidos')),
+    data.estoque&&`<article class="card"><h2>Estoque baixo</h2>${data.estoque.length?data.estoque.map(item=>`<p>${escape(item.name)} · ${item.stock} disponíveis</p>`).join(''):'<p>Nenhum item com estoque baixo.</p>'}</article>`
+  ];
+  return `<div class="dashboard-charts">${sections.filter(Boolean).join('')}</div>`;
+}
 function dashboard() {
+  if (hosted&&!canManage()) return volunteerDashboard();
   const all=[state,...state.closes];
   const r=report(all.flatMap(event=>event.orders),all.flatMap(event=>event.expenses));
+  const ranking=customerRanking(r.paid);
+  const leader=r.products[0];
   const low=lowStockProducts();
   const pending=state.orders.filter(order=>order.status==='Aguardando pagamento');
   return `<div class="card queue-overview"><div><h2>${state.cashOpen?'Caixa aberto':'Caixa fechado'}</h2>
   <p class="muted">${state.cashOpen?escape(state.event):'Cadastre produtos e abra o caixa antes de começar o atendimento.'}</p></div>
   <div class="row"><a class="contact-link" href="${state.cashOpen?'#pedidos':'#caixa'}">${state.cashOpen?'Ver pedidos':'Abrir caixa'}</a>
   <a class="secondary-link" href="#estoque">Produtos e estoque</a></div></div>
+  ${dashboardSettings()}
   <h2>Todos os eventos</h2><div class="metrics">
   ${metric('Faturamento geral',money(r.sales))}${metric('Pedidos pagos',r.paid.length)}
   ${metric('Ticket médio',money(r.paid.length?r.sales/r.paid.length:0))}
   ${metric('Lucro bruto',knownMoney(r.gross,r.missing))}
   ${metric('Resultado após despesas',knownMoney(r.gross-r.spent,r.missing))}
-  ${metric('Pedidos aguardando pagamento',pending.length)}</div>
+  ${metric('Pedidos aguardando pagamento',pending.length)}
+  ${metric('Mais vendido',leader?`${escape(leader.name)} <span class="metric-unit">${leader.qty} un.</span>`:'Sem vendas')}</div>
+  <div class="dashboard-charts">${barChart('Recebimentos por dia',dailyReceipts(r.paid),money)}
+  ${barChart('Produtos mais vendidos por unidade',r.products.slice(0,5).map(item=>[item.name,item.qty]),qty=>qty+' un.')}</div>
   <article class="card"><h2>Estoque baixo</h2>${low.length?low.map(product=>`<p>${escape(product.name)} · ${available(product)} disponíveis</p>`).join(''):'<p>Nenhum produto à venda com 5 unidades ou menos.</p>'}</article>
-  <article class="card"><h2>Produtos mais vendidos</h2>${productReport(all.flatMap(event=>event.orders),[])}</article>`;
+  <article class="card"><h2>Produtos mais vendidos</h2>${productReport(all.flatMap(event=>event.orders),[])}</article>
+  <article class="card"><h2>Clientes campeões</h2>
+    <p class="muted">Por quantidade de pedidos pagos, com desempate pelo valor das compras.</p>
+    ${ranking.length?`<div class="scroll"><table><thead><tr><th>Cliente</th><th>Pedidos pagos</th><th>Total em compras</th></tr></thead>
+    <tbody>${ranking.map(customer=>`<tr><th scope="row">${escape(customer.name)}</th><td>${customer.count}</td><td>${money(customer.spent)}</td></tr>`).join('')}</tbody></table></div>`:
+      '<p>O ranking aparece quando há vendas pagas com cliente identificado.</p>'}</article>`;
 }
 const cashDay = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});
 const dayLabel = day => day ? day.split('-').reverse().join('/') : 'Sem data registrada';
@@ -287,18 +375,29 @@ function cashReconciliation(event) {
   return `<p>Fundo inicial ${money(event.openingFloat)} · Dinheiro esperado ${money(expectedCash(event))}
     ${counted==null?'':` · Dinheiro contado ${money(counted)} · Diferença ${money(counted-expectedCash(event))}`}</p>`;
 }
+const operatorCashView=()=>hosted&&(volunteerPreview||!canManage());
+const operatorRoute=hash=>hash==='#pedidos'||hash==='#caixa'||!volunteerPreview&&hash==='#dashboard'&&Boolean(serverState?.sharedDashboard?.widgets.length);
+function cashTotals(orders,expenses) {
+  if (!operatorCashView()) return totals(orders,expenses);
+  const summary=report(orders,expenses);
+  return `<div class="metrics">${metric('Recebimentos líquidos',money(summary.sales))}
+    ${metric('Saídas registradas',money(summary.spent))}</div>
+    <p>${reportMethods.filter(method=>summary.methodsTotal[method]).map(method=>`${paymentLabel(method)} ${money(summary.methodsTotal[method])}`).join(' · ')}</p>`;
+}
 function closeHistory() {
   const groups=new Map();
   for (const close of state.closes) {
     const day=closedDay(close);
+    const today=cashDay.format(new Date());
+    if (operatorCashView()&&day!==today&&(!close.closedAt||cashDay.format(new Date(close.closedAt))!==today)) continue;
     if (!groups.has(day)) groups.set(day,[]);
     groups.get(day).push(close);
   }
-  return `<h2>Fechamentos por dia</h2>${groups.size ? [...groups].map(([day,closes])=>`
+  return `<h2>${operatorCashView()?'Fechamentos de hoje':'Fechamentos por dia'}</h2>${groups.size ? [...groups].map(([day,closes])=>`
     <section class="card cash-section">
       <h3>${dayLabel(day)}</h3><div class="row report-fields">${hosted?'':'<label>Responsável pela emissão<input data-report-issuer maxlength="80" autocomplete="name" required></label>'}
       <button type="button" class="alt" data-export="pdf" data-cash-day="${escape(day)}">Gerar PDF diário</button><span class="export-status" role="status"></span></div>
-      ${totals(closes.flatMap(close=>close.orders),closes.flatMap(close=>close.expenses))}
+      ${cashTotals(closes.flatMap(close=>close.orders),closes.flatMap(close=>close.expenses))}
       ${closes.map(close=>`<p><strong>${escape(close.event)}</strong></p>${cashReconciliation(close)}`).join('')}
     </section>`).join('') : '<p>Nenhum caixa fechado.</p>'}`;
 }
@@ -310,24 +409,24 @@ function cashControl() {
   qr.make();
   const inProgress=state.orders.some(order=>!['Entregue','Cancelado','Estornado'].includes(order.status));
   const control=state.cashOpen ? `<article class="card"><h2>Caixa aberto · ${escape(state.event)}</h2>
-    ${totals(state.orders,state.expenses)}${cashReconciliation(state)}
+    ${cashTotals(state.orders,state.expenses)}${cashReconciliation(state)}
     ${state.openedBy?`<p>Aberto por ${escape(state.openedBy)} · ${dateLabel(state.openedAt)}</p>`:''}
     <form id="close">${hosted?'':'<label>Responsável pelo fechamento<input name="operator" maxlength="80" autocomplete="name" required></label>'}<label>Dinheiro contado (R$)<input name="countedCash" type="number" min="0" step=".01" max="999999" required></label>
       <button ${inProgress?'disabled':''}>Fechar caixa</button>
       ${inProgress?'<small>Entregue ou cancele os pedidos em aberto antes de fechar.</small>':''}</form></article>`
     : `<article class="card"><h2>Caixa fechado</h2>
-      <form id="open"><label>Data<input name="businessDate" type="date" value="${cashDay.format(new Date())}" required></label>
+      <form id="open"><label>Data<input name="businessDate" type="date" value="${cashDay.format(new Date())}" ${operatorCashView()?'readonly':''} required></label>
       <label>Nome do culto ou evento<input name="event" maxlength="80" placeholder="Ex.: Culto da manhã" required></label>
       ${hosted?'':'<label>Responsável pela abertura<input name="operator" maxlength="80" autocomplete="name" required></label>'}
       <label>Fundo de troco (R$)<input name="openingFloat" type="number" min="0" step=".01" max="999999" required value="0"></label><button>Abrir caixa</button></form></article>`;
-  return `${control}<article class="card"><h2>QR code do cardápio</h2>
+  return `${control}${operatorCashView()?'':`<article class="card"><h2>QR code do cardápio</h2>
     <p>Escaneie ou abra o link do cardápio.${hosted?' Os pedidos aparecem na fila da equipe.':' Nesta demo, o acesso é privado e os pedidos ficam neste navegador.'}</p>
     <div class="qr-box"><img src="${qr.createDataURL(5,20)}" alt="QR code para abrir o cardápio"></div>
     <div class="row"><button type="button" data-copy-menu>Copiar link</button>
     <button type="button" class="alt" data-print-qr>Baixar imagem para imprimir</button>
     <a href="${escape(menuURL)}" target="_blank" rel="noopener">Abrir cardápio</a></div>
     <label class="menu-address">Link do cardápio<input type="url" readonly value="${escape(menuURL)}"></label>
-    <p role="status" id="qr-action-status"></p></article>${closeHistory()}`;
+    <p role="status" id="qr-action-status"></p></article>`}${closeHistory()}`;
 }
 function cash() {
   const pending=state.orders.filter(order=>order.status==='Aguardando pagamento').length;
@@ -390,7 +489,7 @@ function render() {
   view=tab?'painel':'cardapio';
   document.body.classList.toggle('is-cardapio',view==='cardapio');
   for (const link of document.querySelectorAll('[data-route]')) {
-    if (hosted&&teamPage) link.hidden=(volunteerPreview||!canManage())&&link.hash!=='#pedidos';
+    if (hosted&&teamPage) link.hidden=(volunteerPreview||!canManage())&&!operatorRoute(link.hash);
     if (link.hash===currentRoute()) link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
   }
@@ -406,8 +505,9 @@ function render() {
     ${volunteerPreview?'<aside class="notice row spread"><span>Prévia de visualização. Ações de atendimento desativadas.</span><button type="button" data-exit-volunteer-preview>Voltar à gestão</button></aside>':''}
     ${sections[tab]()}`;
   if (volunteerPreview) {
-    for (const control of app.querySelectorAll('.queue-card button,.queue-card input,.queue-card select,.counter-card button,.counter-card input,.counter-card select')) control.disabled=true;
+    for (const control of app.querySelectorAll('.queue-card button,.queue-card input,.queue-card select,.counter-card button,.counter-card input,.counter-card select,#open button,#close button,[data-cash-day]')) control.disabled=true;
   }
+  if (tab==='Pedidos') applyOrderSearch();
   const search=app.querySelector('[data-product-search]');
   if (search) applyProductSearch(search);
 }
@@ -423,7 +523,13 @@ document.addEventListener('click',event=>{
   const data = button.dataset;
   if ('volunteerPreview' in data || 'exitVolunteerPreview' in data) {
     if (!hosted||!teamPage||!canManage()) return;
-    volunteerPreview='volunteerPreview' in data;
+    if ('volunteerPreview' in data) {
+      routeBeforePreview=location.hash;
+      volunteerPreview=true;
+    } else {
+      volunteerPreview=false;
+      if (location.hash!==routeBeforePreview) location.hash=routeBeforePreview;
+    }
     queueFilter='abertas';
     render();
     app.querySelector(volunteerPreview?'[data-exit-volunteer-preview]':'[data-volunteer-preview]')?.focus();
@@ -443,6 +549,7 @@ document.addEventListener('click',event=>{
   }
   if (data.queueFilter) {
     queueFilter=data.queueFilter;
+    orderSearch='';
     render();
     document.querySelector('[data-queue-filter][aria-pressed="true"]')?.focus();
     return;
@@ -489,7 +596,9 @@ document.addEventListener('click',event=>{
     save();
   }
 });
+app.addEventListener('toggle',event=>{if(event.target.id==='project-card') projectOpen=event.target.open;},true);
 app.addEventListener('input',event=>{
+  if ('orderSearch' in event.target.dataset) {orderSearch=event.target.value;applyOrderSearch();return;}
   const kind=event.target.dataset.productSearch;
   if (kind) {
     productSearch[kind]=event.target.value;
@@ -528,6 +637,13 @@ app.addEventListener('submit',async event=>{
       counterAttempt={signature,token:Array.from(crypto.getRandomValues(new Uint8Array(24)),byte=>byte.toString(16).padStart(2,'0')).join('')};
     }
     if (await onlineAction('counter',{...input,token:counterAttempt.token})) counterAttempt=null;
+    return;
+  }
+  if (hosted && form.id==='dashboard-widgets' && profile.role==='owner') {
+    if (await onlineAction('dashboard-config',{revision:serverRevision,widgets:fields.getAll('widget')})) {
+      const settings=app.querySelector('.dashboard-settings');
+      if (settings) settings.open=true;
+    }
     return;
   }
   if (hosted && form.id==='team-access') {
@@ -638,6 +754,12 @@ app.addEventListener('submit',async event=>{
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isSafeInteger(amount)||amount<=0) return;
     state.repasses.unshift({day,amount,description:value('description'),recordedBy:profile.name});
   }
+  if (hosted && form.id==='open') return onlineAction('open-cash',{
+    revision:serverRevision,businessDate:value('businessDate'),event:value('event'),openingFloat:Math.round(Number(value('openingFloat'))*100)
+  });
+  if (hosted && form.id==='close') return onlineAction('close-cash',{
+    revision:serverRevision,countedCash:Math.round(Number(value('countedCash'))*100)
+  });
   if (form.id==='open' && !state.cashOpen) {
     const businessDate=value('businessDate');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(businessDate)) return window.alert('Informe a data do caixa.');

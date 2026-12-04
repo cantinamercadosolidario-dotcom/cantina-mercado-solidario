@@ -159,3 +159,32 @@ body::after{
 @media(max-width:700px){.project-card{grid-template-columns:1fr}}
 
 .project-card>details{grid-column:1/-1}
+details.project-card{display:block;margin:0 0 16px;padding:0 14px;border-top:1px solid #e8e3d7;border-left:4px solid #e7bd55}
+details.project-card summary{display:flex;gap:10px;align-items:center;padding:8px 0;line-height:1.3;font-size:.95rem}
+details.project-card summary::after{content:'▾';margin-left:auto;color:#735711}
+details.project-card[open] summary::after{transform:rotate(180deg)}
+details.project-card .project-thumbnail{width:42px;height:30px;aspect-ratio:auto;border-radius:6px}
+.project-content{padding:4px 0 10px}
+.project-content blockquote{margin:0 0 12px;color:#585851;font-size:.875rem}
+.order-search{flex-basis:100%}
+.order-search input{width:min(100%,260px);max-width:none}
+.queue-card .order-id{font-size:1.8rem}
+.order-status.is-waiting{background:#fff1bd;color:#5b430a}
+.order-status.is-preparing{background:#dfeaf8;color:#233e66}
+.order-status.is-ready{background:#daf0df;color:#205332}
+.order-status.is-cancelled{background:#eae7e1;color:#514b42}
+.metric-unit{display:block;color:#5d574a;font-size:.85rem;font-weight:600;margin-top:2px}
+.contact-link,.secondary-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;min-height:42px;padding:8px 13px;font-size:1rem;font-weight:700}
+button:focus-visible,.contact-link:focus-visible,.secondary-link:focus-visible{outline:3px solid #c58712;outline-offset:2px}
+.dashboard-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.dashboard-chart ul{list-style:none;padding:0;margin:0}
+.dashboard-chart li+li{margin-top:13px}
+.dashboard-chart .row{gap:5px}
+.chart-track{height:8px;margin-top:5px;background:#f0eadb;border-radius:999px;overflow:hidden}
+.chart-track span{display:block;height:100%;background:#e3a724;border-radius:inherit}
+.dashboard-settings summary{font-weight:750;cursor:pointer;padding:5px 0}
+.dashboard-settings[open] summary{margin-bottom:10px}
+.dashboard-settings fieldset{border:0;padding:0;margin:0}
+.dashboard-settings legend{font-weight:700;margin-bottom:6px}
+.dashboard-settings fieldset label{display:flex;align-items:center;gap:7px;min-height:32px}
+.dashboard-settings input{min-height:auto}

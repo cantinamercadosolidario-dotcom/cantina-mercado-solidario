@@ -15,6 +15,7 @@ function profitTable(name,r) {
     rows:r.products.map(item=>[item.name,item.qty,item.revenue,item.missing?null:item.cost/item.qty,item.missing?null:item.cost,item.missing?null:item.revenue-item.cost,item.missing?null:(item.revenue-item.cost)/item.revenue])};
 }
 function financeReport({day,month,start,end,issuer}={}) {
+  const limited=operatorCashView();
   const daily=day!==undefined;
   const monthly=month!==undefined;
   const ranged=start!==undefined && end!==undefined;
@@ -35,18 +36,20 @@ function financeReport({day,month,start,end,issuer}={}) {
       movements.push([event.event,dateLabel(expense.recordedAt),'Saída','',paymentLabel(expense.method)||'',0,expense.amount,'',expense.description]);
     }
   }
+  const summaryFields=limited?[0,1,2,3,4,5,6,8]:cashSummaryColumns.map((_,i)=>i);
+  const summaryRows=[cashSummaryRow(daily?'Total do dia':monthly?'Total do mês':ranged?'Total do período':'Todos os eventos',report(allOrders,allExpenses)),...events.map(event=>cashSummaryRow(event.event,report(event.orders,event.expenses)))];
   const profitability=events.map(event=>profitTable(event.event,report(event.orders,event.expenses)));
   return {title:daily?'Fluxo do dia · '+dayLabel(day):monthly?'Relatório mensal · '+month.split('-').reverse().join('/'):ranged?'Financeiro · '+dayLabel(start)+' a '+dayLabel(end):'Financeiro',
     slug:daily?'fluxo-'+(day||'sem-data'):monthly?'financeiro-'+month:ranged?'financeiro-'+start+'-a-'+end:'financeiro',issuer,wide:true,tables:[
     {name:'Abertura e fechamento',columns:[column('Data'),column('Culto ou evento'),column('Aberto por'),column('Abertura'),column('Fechado por'),column('Fechamento')],
       rows:events.map(event=>[dayLabel(closedDay(event)),event.event,event.openedBy||'Sem registro',dateLabel(event.openedAt),event.closedBy||'Sem registro',dateLabel(event.closedAt)])},
-    {name:'Resumo do caixa',columns:cashSummaryColumns,rows:[cashSummaryRow(daily?'Total do dia':monthly?'Total do mês':ranged?'Total do período':'Todos os eventos',report(allOrders,allExpenses)),...events.map(event=>cashSummaryRow(event.event,report(event.orders,event.expenses)))]},
+    {name:'Resumo do caixa',columns:summaryFields.map(index=>cashSummaryColumns[index]),rows:summaryRows.map(row=>summaryFields.map(index=>row[index]))},
     {name:'Conferência de dinheiro',columns:[column('Evento'),...monetaryColumns(['Fundo de troco','Dinheiro esperado','Dinheiro contado','Diferença'])],
       rows:events.filter(event=>event.openingFloat!=null).map(event=>[event.event,event.openingFloat,expectedCash(event),event.countedCash,event.countedCash==null?null:event.countedCash-expectedCash(event)])},
     {name:'Fluxo de caixa',columns:[column('Evento'),column('Data e hora'),column('Tipo'),column('Pedido'),column('Pagamento'),...monetaryColumns(['Entradas','Saídas']),column('Recebido por'),column('Descrição e observação')],rows:movements},
-    {name:'Rentabilidade por produto',columns:[column('Evento'),...profitTable('',{products:[]}).columns],rows:profitability.flatMap(table=>table.rows.map(row=>[table.name,...row]))},
-    ...(repasses.length?[{name:'Repasses ao Mercado Solidário',columns:[column('Data'),...monetaryColumns(['Valor']),column('Responsável'),column('Observação')],rows:repasses.map(item=>[dayLabel(item.day),item.amount,item.recordedBy||'',item.description||''])}]:[])
-  ], note:'Resultado após despesas = faturamento − custo dos itens vendidos − despesas adicionais. Campos de custo e lucro em branco indicam custo histórico indisponível.'};
+    ...(!limited?[{name:'Rentabilidade por produto',columns:[column('Evento'),...profitTable('',{products:[]}).columns],rows:profitability.flatMap(table=>table.rows.map(row=>[table.name,...row]))}]:[]),
+    ...(!limited&&repasses.length?[{name:'Repasses ao Mercado Solidário',columns:[column('Data'),...monetaryColumns(['Valor']),column('Responsável'),column('Observação')],rows:repasses.map(item=>[dayLabel(item.day),item.amount,item.recordedBy||'',item.description||''])}]:[])
+  ], note:limited?'O faturamento líquido considera os estornos registrados no caixa.':'Resultado após despesas = faturamento − custo dos itens vendidos − despesas adicionais. Campos de custo e lucro em branco indicam custo histórico indisponível.'};
 }
 function pageReport() {
   if (view==='cardapio') {
