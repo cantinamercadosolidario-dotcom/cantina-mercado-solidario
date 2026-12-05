@@ -136,7 +136,8 @@ async function beginOnline() {
       const searchSelector='[data-order-search],[data-product-search],[data-customer-search]';
       const active=document.activeElement;
       const editingSearch=active?.matches(searchSelector);
-      if (requestInProgress||refreshInProgress||document.hidden||
+      const video=app.querySelector('.project-video');
+      if (requestInProgress||refreshInProgress||document.hidden||(video&&!video.paused&&!video.ended)||
           (!editingSearch&&active?.matches('input,select,textarea,button'))||app.querySelector('details[open]:has(form),[data-customer-phone] details[open]')) return;
       refreshInProgress=true;
       const expectedVersion=operationVersion;

@@ -216,3 +216,5 @@ header.mobile-header{padding-top:max(12px,env(safe-area-inset-top));padding-left
 .customer-history,.customer-donation,#project-card{scroll-margin-top:14px}
 .customer-donation img{display:block;max-width:100%;height:auto}
 .customer-donation summary{cursor:pointer;font-weight:700}
+
+.project-video{display:block;width:100%;max-width:640px;aspect-ratio:96/54;margin:14px 0;border-radius:10px;background:#211e18}

@@ -162,6 +162,10 @@ function projectCard() {
     <div class="project-content">
       <p>Essa cantina apoia o Mercado Solidário no cuidado com famílias da nossa comunidade.</p>
       <blockquote>“Há maior felicidade em dar do que em receber.” <span>Atos 20:35</span></blockquote>
+      <video class="project-video" poster="/projeto/mercado-solidario.jpg" controls playsinline preload="none" aria-label="Conheça o Mercado Solidário">
+        <source src="/projeto/mercado-solidario.mp4" type="video/mp4">
+        <a href="/projeto/mercado-solidario.mp4">Assistir ao vídeo</a>
+      </video>
       ${photos.length?`<div class="project-gallery">${photos.map(({photo,caption})=>`<figure><img src="${escape(photo)}" alt="${escape(caption||'Registro do Mercado Solidário')}" loading="lazy" decoding="async">
         ${caption?`<figcaption>${escape(caption)}</figcaption>`:''}</figure>`).join('')}</div>`:''}
     </div></details>`;
