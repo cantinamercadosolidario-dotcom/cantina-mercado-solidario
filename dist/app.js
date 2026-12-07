@@ -160,7 +160,6 @@ function projectCard() {
         <source src="/projeto/mercado-solidario.mp4" type="video/mp4">
       </video>
       <button type="button" class="project-play" data-project-play aria-label="Assistir ao vídeo: Conheça o Mercado Solidário">
-        <span class="project-play-title">Conheça o <em>Mercado Solidário</em></span>
         <span class="project-play-icon" aria-hidden="true">▶</span>
       </button>
     </div>
@@ -193,6 +192,7 @@ function customerReceipt(order) {
   </section>`;
 }
 const customerNavIcons={
+  menu:'<path d="M5 3h12a2 2 0 0 1 2 2v16H6a2 2 0 0 1-2-2V5a2 2 0 0 1 1-2zm0 14h14M8 7h7m-7 4h7"/>',
   cart:'<path d="M2 4h3l3 12h11l3-9H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="m14 14-2.6-2.4a1.4 1.4 0 0 1 2-2l.6.5.6-.5a1.4 1.4 0 0 1 2 2Z"/>',
   orders:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6m-6 4h6"/>',
   project:'<path d="m2 11 10-8 10 8M5 10v11h14V10m-7 8-2.7-2.5a1.5 1.5 0 0 1 2.2-2.1l.5.5.5-.5a1.5 1.5 0 0 1 2.2 2.1z"/>',
@@ -200,6 +200,7 @@ const customerNavIcons={
 };
 function customerNavigation(quantity,orders,route) {
   const entries=[
+    ['menu','Cardápio','cardapio',''],
     ['cart','Carrinho','seu-pedido',quantity||''],
     ['orders','Meus pedidos','meus-pedidos',orders.some(order=>order.status==='Pronto')?'!':''],
     ['project','Nosso projeto','project-card',''],
