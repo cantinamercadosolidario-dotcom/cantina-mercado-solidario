@@ -160,7 +160,7 @@ function projectCard() {
         <source src="/projeto/mercado-solidario.mp4" type="video/mp4">
       </video>
       <button type="button" class="project-play" data-project-play aria-label="Assistir ao vídeo: Conheça o Mercado Solidário">
-        <span class="project-play-title">Clique aqui e conheça o Mercado Solidário</span>
+        <span class="project-play-title">Conheça o <em>Mercado Solidário</em></span>
         <span class="project-play-icon" aria-hidden="true">▶</span>
       </button>
     </div>
@@ -267,7 +267,13 @@ function menu() {
     content=`<section class="hero menu-hero customer-menu-hero">
       <p class="eyebrow">${state.cashOpen?'Cantina aberta':'Cantina fechada'}</p>
       <h1>Cardápio</h1><p>${state.cashOpen?'Monte seu pedido e pague no balcão com a senha.':'Consulte os produtos. Os pedidos começam quando a cantina abrir.'}</p>
-      </section><div class="customer-products">${menuProducts()}</div>
+      </section>
+      <a class="project-teaser" href="#project-card">
+        <span class="project-teaser-cover" aria-hidden="true"><img src="/projeto/mercado-solidario.jpg" alt=""><span>▶</span></span>
+        <span><strong>Conheça o Mercado Solidário</strong><small>Assista ao vídeo</small></span>
+        <span class="project-teaser-arrow" aria-hidden="true">→</span>
+      </a>
+      <div class="customer-products">${menuProducts()}</div>
       ${quantity?`<a class="customer-cart-summary" href="#seu-pedido"><span>Revisar pedido <small>${quantity} ${quantity===1?'item':'itens'}</small></span><strong>${money(subtotal(items))}</strong></a>`:''}`;
   }
   return `<div class="customer-page ${route==='cardapio'?'customer-menu':''}">${route==='cardapio'?'':back}${content}</div>${customerNavigation(quantity,distinct,route)}`;
