@@ -62,6 +62,17 @@ async function refreshOnline(expectedVersion=operationVersion) {
       // A pending request can be retried with the same key.
     }
   }
+  if (!teamPage && location.hash==='#meus-pedidos') {
+    const pending=orderHistory.filter(entry=>entry.token!==receiptToken&&!finalOrder(entry.order));
+    await Promise.all(pending.map(async entry=>{
+      try {
+        const {order}=await api('receipt',{token:entry.token});
+        if (expectedVersion!==operationVersion) return;
+        if (JSON.stringify(entry.order)!==JSON.stringify(order)) changed=true;
+        rememberReceipt(order,entry.token);
+      } catch {}
+    }));
+  }
   return changed;
 }
 async function onlineAction(path,body) {

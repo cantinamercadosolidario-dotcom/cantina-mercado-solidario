@@ -152,7 +152,6 @@ function menuProducts() {
       <div class="row spread"><span class="money">${money(product.price)}</span><button data-add="${product.id}" ${state.cashOpen && product.active && available(product)>(cart[product.id]||0)&&(cart[product.id]||0)<99?'':'disabled'} aria-label="${product.active && available(product)?'Adicionar ':'Esgotado: '}${escape(product.name)}">${product.active && available(product)?'Adicionar':'Esgotado'}</button></div>
     </article>`).join('')}</div></section>`).join('');
 }
-let projectOpen=false;
 function projectCard() {
   const photos=state.projectPhotos||[];
   return `<section id="project-card" class="project-feature" tabindex="-1" aria-label="Conheça o Mercado Solidário">
@@ -165,15 +164,15 @@ function projectCard() {
         <span class="project-play-icon" aria-hidden="true">▶</span>
       </button>
     </div>
-    <details id="project-details" ${projectOpen?'open':''}>
-      <summary>Sobre o projeto${photos.length?' e fotos':''}</summary>
+    <div id="project-details">
       <div class="project-content">
+        <h2>Sobre o projeto</h2>
         <p>Essa cantina apoia o Mercado Solidário no cuidado com famílias da nossa comunidade.</p>
         <blockquote>“Há maior felicidade em dar do que em receber.” <span>Atos 20:35</span></blockquote>
-        ${photos.length?`<div class="project-gallery">${photos.map(({photo,caption})=>`<figure><img src="${escape(photo)}" alt="${escape(caption||'Registro do Mercado Solidário')}" loading="lazy" decoding="async">
+        ${photos.length?`<h2>Mural de fotos</h2><div class="project-gallery">${photos.map(({photo,caption})=>`<figure><img src="${escape(photo)}" alt="${escape(caption||'Registro do Mercado Solidário')}" loading="lazy" decoding="async">
           ${caption?`<figcaption>${escape(caption)}</figcaption>`:''}</figure>`).join('')}</div>`:''}
       </div>
-    </details>
+    </div>
   </section>`;
 }
 const receiptDirections=new Map([
@@ -186,8 +185,8 @@ const receiptDirections=new Map([
 ]);
 function customerReceipt(order) {
   const status=order.status==='Pronto'?'Pronto para retirar':order.status;
-  return `<section class="notice customer-receipt" id="pedido-recebido" tabindex="-1" aria-labelledby="receipt-heading">
-    <h3 id="receipt-heading">Pedido <strong>${number(order)}</strong></h3>
+  return `<section class="notice customer-receipt" aria-labelledby="receipt-heading-${order.id}">
+    <h3 id="receipt-heading-${order.id}">Pedido <strong>${number(order)}</strong></h3>
     <div role="status"><span class="order-status ${orderStatusClass.get(order.status)||''}">${escape(status)}</span>
       <p>${escape(receiptDirections.get(order.status)||'Confira seu pedido no balcão.')}</p></div>
     <p class="muted">${order.items.map(item=>`${item.qty} × ${escape(item.name)}`).join(' · ')} · <strong>${money(subtotal(order.items))}</strong></p>
@@ -199,15 +198,15 @@ const customerNavIcons={
   project:'<path d="m2 11 10-8 10 8M5 10v11h14V10m-7 8-2.7-2.5a1.5 1.5 0 0 1 2.2-2.1l.5.5.5-.5a1.5 1.5 0 0 1 2.2 2.1z"/>',
   donation:'<path d="M12 12 8 8a2.4 2.4 0 0 1 3.4-3.4l.6.6.6-.6A2.4 2.4 0 0 1 16 8zM3 11v4l5 5h3v-3l-4-4H5m16-2v4l-5 5h-3v-3l4-4h2"/>'
 };
-function customerNavigation(quantity,order) {
+function customerNavigation(quantity,orders,route) {
   const entries=[
     ['cart','Carrinho','seu-pedido',quantity||''],
-    ['orders','Meus pedidos','meus-pedidos',order?.status==='Pronto'?'!':''],
+    ['orders','Meus pedidos','meus-pedidos',orders.some(order=>order.status==='Pronto')?'!':''],
     ['project','Nosso projeto','project-card',''],
     ['donation','Contribuir','contribuir','']
   ];
   return `<nav class="customer-bottom-nav" aria-label="Menu do cardápio">
-    ${entries.map(([icon,label,id,badge])=>`<a href="#${id}" data-customer-jump class="${icon==='cart'&&quantity?'cart-filled':''}">
+    ${entries.map(([icon,label,id,badge])=>`<a href="#${id}" ${route===id?'aria-current="page"':''} class="${icon==='cart'&&quantity?'cart-filled':''}">
       <span class="customer-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${customerNavIcons[icon]}</svg>
       ${badge?`<small aria-label="${icon==='orders'?'Pedido pronto':badge+' itens no carrinho'}">${badge}</small>`:''}</span><span>${label}</span></a>`).join('')}
   </nav>`;
@@ -224,16 +223,25 @@ function contribution() {
       <label>Pix copia e cola<input readonly value="${escape(pix)}"></label>
       <button type="button" data-copy-donation>Copiar Pix</button> <span role="status" data-donation-status></span>`;
   }
-  return `<details class="card customer-donation" id="contribuir"><summary>Contribuir com o Mercado Solidário</summary>
-    <p>Sua contribuição ajuda a cuidar de famílias da nossa comunidade. Use o balcão para pagar sua comanda.</p>${details}</details>`;
+  return `<section class="card customer-donation" id="contribuir"><h2>Contribuir via Pix</h2>
+    <p>Sua contribuição ajuda a cuidar de famílias da nossa comunidade. Use o balcão para pagar sua comanda.</p>${details}</section>`;
+}
+const customerPages=new Set(['seu-pedido','meus-pedidos','project-card','contribuir']);
+function customerPage() {
+  const route=location.hash.slice(1);
+  return customerPages.has(route)?route:'cardapio';
 }
 function menu() {
-  const items = selected();
-  const order = hosted?activeReceipt:[state,...state.closes].flatMap(event=>event.orders).find(item=>item.id===latest);
+  const items=selected();
   const quantity=items.reduce((sum,item)=>sum+item.qty,0);
-  return `<section class="hero menu-hero"><p class="eyebrow">${state.cashOpen?'Cantina aberta':'Cantina fechada'}${hosted?'':' · Demonstração'}</p><h1>O que vamos pedir?</h1><p>${state.cashOpen?'Escolha no cardápio e pague no balcão com a senha do pedido.':'Você pode consultar o cardápio. Os pedidos abrem quando a cantina iniciar o atendimento.'}</p></section>
-  <div class="grid menu-layout"><section><h2>Cardápio</h2>${projectCard()}${menuProducts()}</section><aside class="card order-summary" id="seu-pedido" tabindex="-1"><h2>Seu pedido</h2>
-  ${order&&order.status!=='Cancelado'?'<blockquote class="order-verse">“Todas as vossas coisas sejam feitas com amor.” <span>1 Coríntios 16:14</span></blockquote>':''}
+  const orders=hosted?[activeReceipt,...orderHistory.map(entry=>entry.order)].filter(Boolean):
+    [state,...state.closes].flatMap(event=>event.orders).filter(order=>order.id===latest);
+  const distinct=[...new Map(orders.map(order=>[order.id,order])).values()];
+  const route=customerPage();
+  const back='<a class="customer-back" href="#cardapio">← Voltar ao cardápio</a>';
+  let content;
+  if (route==='seu-pedido') {
+    content=`<h1>Carrinho</h1><section class="card" id="seu-pedido"><h2>Seu pedido</h2>
   ${items.map(item => `<div class="row spread order-cart-line"><span>${item.qty} × ${escape(item.name)}</span>
     <div class="row"><button class="alt" type="button" data-remove="${item.id}" aria-label="Remover uma unidade de ${escape(item.name)}">−</button>
     <button class="alt" type="button" data-add="${item.id}" ${state.cashOpen&&available(state.products.find(product=>product.id===item.id))>item.qty&&item.qty<99?'':'disabled'} aria-label="Acrescentar uma unidade de ${escape(item.name)}">+</button></div></div>`).join('') || '<p class="muted">Adicione itens do cardápio.</p>'}
@@ -242,14 +250,29 @@ function menu() {
     <label>Seu nome<input name="customerName" autocomplete="name" required maxlength="80" value="${escape(customerDraft.name)}"></label>
     <label>Telefone com DDD<input name="phone" type="tel" autocomplete="tel" required maxlength="24" value="${escape(customerDraft.phone)}"></label>
     <small class="muted">A cantina usa seu nome e telefone para identificar o pedido e entrar em contato.${hosted?'':' Na demonstração, use dados fictícios.'}</small>
-    <button>Enviar pedido</button></form>` : !state.cashOpen ? '<p class="notice">A cantina recebe pedidos quando o caixa está aberto.</p>' : ''}</aside></div>
-  <section class="card customer-history" id="meus-pedidos" tabindex="-1"><h2>Meus pedidos</h2>
-    ${order?customerReceipt(order):'<p>Nenhum pedido recente neste navegador.</p>'}
-    ${hosted?orderHistory.filter(entry=>entry.order!==order && entry.token!==receiptToken).map(({order:past})=>`<p><strong>Pedido ${number(past)}</strong> · ${money(subtotal(past.items))}<br><span class="muted">${past.items.map(item=>`${item.qty} × ${escape(item.name)}`).join(' · ')}</span></p>`).join(''):''}
-  </section>
-  ${contribution()}
-  ${customerNavigation(quantity,order)}`;
+    <button>Enviar pedido</button></form>` : !state.cashOpen ? '<p class="notice">A cantina recebe pedidos quando o caixa está aberto.</p>' : ''}
+    ${items.length?'<p class="muted">Depois de enviar o pedido, pague no balcão com a sua senha.</p>':'<a class="contact-link" href="#cardapio">Escolher produtos</a>'}</section>`;
+  } else if (route==='meus-pedidos') {
+    const inProgress=distinct.filter(order=>!finalOrder(order));
+    const finished=distinct.filter(finalOrder);
+    content=`<h1>Meus pedidos</h1><p class="muted">Pedidos feitos neste navegador.</p>
+      ${inProgress.length?`<h2>Em andamento</h2>${inProgress.map(customerReceipt).join('')}`:''}
+      ${finished.length?`<h2>Finalizados</h2>${finished.map(customerReceipt).join('')}`:''}
+      ${distinct.length?'':'<p class="card">Você ainda não tem pedidos neste navegador.</p>'}`;
+  } else if (route==='project-card') {
+    content=`<h1>Mercado Solidário</h1>${projectCard()}`;
+  } else if (route==='contribuir') {
+    content=`<h1>Contribuir</h1><p>Ajude o Mercado Solidário a cuidar de famílias da nossa comunidade.</p>${contribution()}`;
+  } else {
+    content=`<section class="hero menu-hero customer-menu-hero">
+      <p class="eyebrow">${state.cashOpen?'Cantina aberta':'Cantina fechada'}</p>
+      <h1>Cardápio</h1><p>${state.cashOpen?'Monte seu pedido e pague no balcão com a senha.':'Consulte os produtos. Os pedidos começam quando a cantina abrir.'}</p>
+      </section><div class="customer-products">${menuProducts()}</div>
+      ${quantity?`<a class="customer-cart-summary" href="#seu-pedido"><span>Revisar pedido <small>${quantity} ${quantity===1?'item':'itens'}</small></span><strong>${money(subtotal(items))}</strong></a>`:''}`;
+  }
+  return `<div class="customer-page ${route==='cardapio'?'customer-menu':''}">${route==='cardapio'?'':back}${content}</div>${customerNavigation(quantity,distinct,route)}`;
 }
+
 const finalOrder = order => ['Entregue','Cancelado','Estornado'].includes(order.status);
 function applyOrderSearch() {
   const query=orderSearch.trim().replace(/^#\s*/,'');
@@ -623,15 +646,6 @@ function render() {
   if (search) applyProductSearch(search);
 }
 document.addEventListener('click',event=>{
-  const shortcut=event.target.closest('[data-customer-jump]');
-  if (shortcut) {
-    event.preventDefault();
-    const section=document.querySelector(shortcut.hash);
-    if (section instanceof HTMLDetailsElement) section.open=true;
-    section?.scrollIntoView({block:'start'});
-    (section?.querySelector(':scope > summary')||section)?.focus({preventScroll:true});
-    return;
-  }
   const button = event.target.closest('button');
   if (!button) return;
   const data = button.dataset;
@@ -733,7 +747,6 @@ document.addEventListener('click',event=>{
     save();
   }
 });
-app.addEventListener('toggle',event=>{if(event.target.id==='project-details') projectOpen=event.target.open;},true);
 app.addEventListener('input',event=>{
   if ('orderSearch' in event.target.dataset) {orderSearch=event.target.value;applyOrderSearch();return;}
   if ('customerSearch' in event.target.dataset) {customerSearch=event.target.value;applyCustomerSearch();return;}
@@ -773,10 +786,7 @@ app.addEventListener('submit',async event=>{
     if (ok) {
       cart={};
       sessionStorage.removeItem('cantina-pending-receipt');
-      render();
-      const receipt=app.querySelector('#pedido-recebido');
-      receipt?.scrollIntoView({block:'start'});
-      receipt?.focus({preventScroll:true});
+      location.hash='#meus-pedidos';
     }
     return;
   }
@@ -857,7 +867,7 @@ app.addEventListener('submit',async event=>{
       customer.orderCount++;
     } else state.customers.unshift({name:customerName,phone,orderCount:1});
     state.orders.push({id:latest,items,customerName,customerPhone:phone,createdAt:new Date().toISOString(),status:'Aguardando pagamento'});
-    cart={};customerDraft={name:customerName,phone:value('phone')};return save();
+    cart={};customerDraft={name:customerName,phone:value('phone')};location.hash='#meus-pedidos';return save();
   }
   if (form.dataset.pay && state.cashOpen) {
     const order=state.orders.find(item=>item.id===Number(form.dataset.pay));
@@ -997,8 +1007,7 @@ function showPage() {
   render();
   if (hosted && tab==='Administração') refreshAdmin();
   const heading=app.querySelector('h1');
-  heading.tabIndex=-1;
-  heading.focus({preventScroll:true});
+  if (heading) {heading.tabIndex=-1;heading.focus({preventScroll:true});}
   window.scrollTo(0,0);
 }
 navigation.addEventListener('click',event=>{

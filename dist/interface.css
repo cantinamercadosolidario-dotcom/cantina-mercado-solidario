@@ -218,3 +218,60 @@ header.mobile-header{padding-top:max(12px,env(safe-area-inset-top));padding-left
 .project-gallery figure{margin:0}
 .project-gallery img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:10px}
 .project-gallery figcaption{font-size:.85rem;color:#585851;margin:5px 0 8px}
+.customer-page{max-width:710px;margin:0 auto;min-height:45vh}
+.customer-page h1{font-size:clamp(1.9rem,7vw,3rem);line-height:1.12}
+.customer-page>h2{font-size:1.15rem;margin-top:20px}
+.customer-page.customer-menu{max-width:100%}
+.customer-menu-hero{padding:clamp(16px,4vw,26px);margin:0 0 18px}
+.customer-menu-hero p:last-child{margin-bottom:0}
+.customer-back{display:inline-flex;align-items:center;min-height:44px;margin-bottom:8px;color:#594517;font-weight:700;text-decoration:none}
+.customer-bottom-nav a[aria-current="page"]{background:#ffdc8730;color:#ffdc87}
+.customer-page .project-feature{width:100%}
+.customer-page .project-video{max-height:none}
+.customer-page .customer-receipt{border:1px solid #e6dbc0;background:var(--paper)}
+.customer-page #project-details .project-content{padding:18px}
+.customer-page .customer-donation input{width:100%;max-width:100%;margin:6px 0 12px}
+.customer-menu-hero{
+  background:linear-gradient(110deg,#fff3d2,#f9e3aa);
+  border-color:#e7ca84;
+  border-radius:22px
+}
+.customer-menu-hero .eyebrow{
+  display:inline-block;padding:4px 9px;border-radius:999px;
+  background:#fffaf0;border:1px solid #ead29a;font-size:.8rem
+}
+.customer-menu .category-shortcuts{display:flex;flex-wrap:nowrap;overflow-x:auto;padding:3px 2px 10px;scrollbar-width:thin}
+.customer-menu .category-shortcuts button{flex:none}
+.customer-products .cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:14px}
+.customer-products .product-card{padding:10px;background:var(--paper);border-radius:16px}
+.customer-products .product-card h4{overflow-wrap:anywhere}
+.customer-products .product-card .row{gap:6px}
+.customer-products .product-card button{padding-inline:10px}
+.customer-products .product-photo{border-radius:11px}
+.customer-menu .product-search input{min-height:46px;font-size:16px}
+.customer-cart-summary{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:50px;
+  padding:10px 14px;margin-top:12px;border:1px solid #e1b445;border-radius:12px;
+  background:#ffdc87;color:#282016;text-decoration:none;font-weight:800
+}
+.customer-cart-summary small{display:block;font-weight:550}
+.customer-page #customer-order input{font-size:16px}
+.customer-page #customer-order button{min-height:48px}
+@media(min-width:360px) and (max-width:700px){
+  .customer-products .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.customer-menu-hero{
+  padding-right:clamp(110px,34vw,350px);
+  background:
+    linear-gradient(90deg,#fff3d2 0%,#fff3d2 57%,#fff3d200 81%),
+    url(/produtos/pao-de-queijo.webp) right center/clamp(130px,42vw,420px) auto no-repeat,
+    #fff3d2
+}
+.customer-menu-hero h1{font-size:clamp(2rem,7vw,3.8rem)}
+.customer-menu-hero p:last-child{max-width:36ch}
+.customer-products .money{font-size:1.1rem;color:#60420d;font-variant-numeric:tabular-nums}
+.customer-products .menu-category h3{display:flex;gap:10px;align-items:center}
+.customer-products .menu-category h3::after{content:"";flex:1;height:1px;background:#e6d7b4}
+@media(max-width:359px){
+  .customer-menu-hero{padding-right:80px;background-position:center,right -25px center,center}
+}
