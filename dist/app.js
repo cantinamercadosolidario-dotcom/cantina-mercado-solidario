@@ -161,7 +161,7 @@ function projectCard() {
         <source src="/projeto/mercado-solidario.mp4" type="video/mp4">
       </video>
       <button type="button" class="project-play" data-project-play aria-label="Assistir ao vídeo: Conheça o Mercado Solidário">
-        <span class="project-play-title">Conheça o Mercado Solidário</span>
+        <span class="project-play-title">Clique aqui e conheça o Mercado Solidário</span>
         <span class="project-play-icon" aria-hidden="true">▶</span>
       </button>
     </div>
@@ -231,9 +231,8 @@ function menu() {
   const items = selected();
   const order = hosted?activeReceipt:[state,...state.closes].flatMap(event=>event.orders).find(item=>item.id===latest);
   const quantity=items.reduce((sum,item)=>sum+item.qty,0);
-  return `${projectCard()}
-  <section class="hero menu-hero"><p class="eyebrow">${state.cashOpen?'Cantina aberta':'Cantina fechada'}${hosted?'':' · Demonstração'}</p><h1>O que vamos pedir?</h1><p>${state.cashOpen?'Escolha no cardápio e pague no balcão com a senha do pedido.':'Você pode consultar o cardápio. Os pedidos abrem quando a cantina iniciar o atendimento.'}</p></section>
-  <div class="grid menu-layout"><section><h2>Cardápio</h2>${menuProducts()}</section><aside class="card order-summary" id="seu-pedido" tabindex="-1"><h2>Seu pedido</h2>
+  return `<section class="hero menu-hero"><p class="eyebrow">${state.cashOpen?'Cantina aberta':'Cantina fechada'}${hosted?'':' · Demonstração'}</p><h1>O que vamos pedir?</h1><p>${state.cashOpen?'Escolha no cardápio e pague no balcão com a senha do pedido.':'Você pode consultar o cardápio. Os pedidos abrem quando a cantina iniciar o atendimento.'}</p></section>
+  <div class="grid menu-layout"><section><h2>Cardápio</h2>${projectCard()}${menuProducts()}</section><aside class="card order-summary" id="seu-pedido" tabindex="-1"><h2>Seu pedido</h2>
   ${order&&order.status!=='Cancelado'?'<blockquote class="order-verse">“Todas as vossas coisas sejam feitas com amor.” <span>1 Coríntios 16:14</span></blockquote>':''}
   ${items.map(item => `<div class="row spread order-cart-line"><span>${item.qty} × ${escape(item.name)}</span>
     <div class="row"><button class="alt" type="button" data-remove="${item.id}" aria-label="Remover uma unidade de ${escape(item.name)}">−</button>
